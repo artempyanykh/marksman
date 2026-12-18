@@ -341,8 +341,8 @@ module Config =
             | Some hi -> Some(merge hi low)
 
     let tryParse (content: string) =
-        let mutable table, diag = null, null
-        let ok = Toml.TryToModel(content, &table, &diag)
+        let mutable table: TomlTable = null
+        let ok = TomlSerializer.TryDeserialize<TomlTable>(content, &table)
 
         if ok then
             logger.trace (Log.setMessage "Parsing as TOML was successful")

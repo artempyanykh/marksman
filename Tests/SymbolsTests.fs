@@ -28,7 +28,7 @@ module WorkspaceSymbol =
     let workspace = Workspace.ofFolders None [ folder ]
 
     [<Fact>]
-    let symbols_noQuery =
+    let symbols_noQuery () =
         let symbols = Symbols.workspaceSymbols "" workspace
 
         Assert.Equal(

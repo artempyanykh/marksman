@@ -1,0 +1,12 @@
+# Every option here differs from the default, so that the tests can tell
+# that the published binary has read and applied this file.
+
+[core]
+text_sync = "incremental"
+
+[code_action]
+toc.include = [1, 2]
+
+[completion]
+candidates = 2
+wiki.style = "file-stem"

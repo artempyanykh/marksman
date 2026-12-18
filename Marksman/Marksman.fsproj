@@ -81,7 +81,4 @@
         <TrimmerRootAssembly Include="Serilog"/>
         <TrimmerRootAssembly Include="StreamJsonRpc"/>
     </ItemGroup>
-    <ItemGroup>
-        <ProjectReference Include="..\MarkdigPatches\MarkdigPatches.csproj"/>
-    </ItemGroup>
 </Project>

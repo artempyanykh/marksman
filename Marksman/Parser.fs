@@ -191,6 +191,43 @@ module Markdown =
 
             hasParsedLink
 
+    /// Markdig creates a `LinkInline` for a reference link only when its label has a definition.
+    /// Marksman needs links to undefined labels too: they are what diagnostics and completion
+    /// work with. So ahead of Markdig's own link parser this one registers an empty definition
+    /// for every label that lacks one. It never consumes input itself.
+    type UndefinedLinkLabelParser() as this =
+        inherit InlineParser()
+
+        do this.OpeningCharacters <- [| '['; ']'; '!' |]
+
+        override _.Match(processor, slice) =
+            let mutable ahead = slice // parse the label without advancing the processor's slice
+            let mutable label: string = null
+            let mutable labelSpan = SourceSpan.Empty
+
+            // These are the places where Markdig's LinkInlineParser reads a label and then looks
+            // up its definition: an opening bracket, and the bracket following a closing one.
+            let hasLabel =
+                match ahead.CurrentChar with
+                | '[' -> LinkHelper.TryParseLabel(&ahead, &label, &labelSpan)
+                | '!' ->
+                    ahead.NextChar() = '['
+                    && LinkHelper.TryParseLabel(&ahead, &label, &labelSpan)
+                | _ ->
+                    ahead.NextChar() = '['
+                    && LinkHelper.TryParseLabelTrivia(&ahead, true, &label, &labelSpan)
+
+            // An empty label can't name a definition, so `[][]` must stay plain text.
+            if hasLabel && not (String.IsNullOrEmpty label) then
+                // Adding to `Links` only, and not to the group's blocks, keeps these definitions
+                // out of the document tree.
+                processor.Document
+                    .GetLinkReferenceDefinitions(false)
+                    .Links.TryAdd(label, LinkReferenceDefinition())
+                |> ignore
+
+            false
+
     let markdigPipeline =
         let pipelineBuilder =
             MarkdownPipelineBuilder()
@@ -198,7 +235,7 @@ module Markdown =
                 .UseYamlFrontMatter()
                 .UseMathematics()
 
-        pipelineBuilder.InlineParsers.Insert(0, MarkdigPatches.PatchedLinkInlineParser())
+        pipelineBuilder.InlineParsers.Insert(0, UndefinedLinkLabelParser())
         pipelineBuilder.InlineParsers.Insert(0, WikiLinkParser())
         pipelineBuilder.InlineParsers.Add(TagsParser())
         pipelineBuilder.Build()
@@ -301,70 +338,66 @@ module Markdown =
                 elements.Add(WL xref)
             | :? LinkInline as l ->
                 let linkRange = sourceSpanToRange text l.Span
-
                 let linkText = text.content.Substring(l.Span.Start, l.Span.Length)
 
-                let labelSpan = l.LabelSpan
+                let textNode (span: SourceSpan) =
+                    let content =
+                        if span.IsEmpty then
+                            String.Empty
+                        else
+                            text.content.Substring(span.Start, span.Length)
 
-                let isRegularLink = linkText.EndsWith(')')
+                    Node.mkText content (sourceSpanToRange text span)
 
-                let label =
-                    if labelSpan.IsEmpty then
-                        String.Empty
-                    else
-                        text.content.Substring(labelSpan.Start, labelSpan.Length)
+                // Markdig builds an inline link straight from the URL in parentheses and never
+                // looks up a definition for it. Every reference link has one, real or registered
+                // by UndefinedLinkLabelParser.
+                let isInlineLink = isNull l.Reference
 
-                let titleSpan = l.TitleSpan
-                let title = l.Title
-
-                let urlSpan = l.UrlSpan
-                let url = l.Url
-
-                if not l.IsShortcut then
-                    if isRegularLink then
-                        let label = Node.mkText label (sourceSpanToRange text labelSpan)
-
+                let link =
+                    if isInlineLink then
                         let url =
-                            if urlSpan.IsEmpty then
+                            if l.UrlSpan.IsEmpty then
                                 None
                             else
                                 Some(
                                     Node.mk
-                                        url
-                                        (sourceSpanToRange text urlSpan)
-                                        (UrlEncoded.mkUnchecked url)
+                                        l.Url
+                                        (sourceSpanToRange text l.UrlSpan)
+                                        (UrlEncoded.mkUnchecked l.Url)
                                 )
 
                         let title =
-                            if titleSpan.IsEmpty then
+                            if l.TitleSpan.IsEmpty then
                                 None
                             else
-                                Some(Node.mkText title (sourceSpanToRange text titleSpan))
+                                Some(Node.mkText l.Title (sourceSpanToRange text l.TitleSpan))
 
-                        let link =
-                            MdLink.IL(text = label, url = url, title = title)
-                            |> Node.mk linkText linkRange
+                        MdLink.IL(text = textNode l.LabelSpan, url = url, title = title)
+                    else
+                        // Markdig keeps the span of the label that names the definition, which is
+                        // the first pair of brackets only for a collapsed reference. Marksman needs
+                        // the first pair for all three forms, so read it again from the source.
+                        let firstBrackets =
+                            let bracketStart = if l.IsImage then l.Span.Start + 1 else l.Span.Start
+                            let mutable slice = StringSlice(text.content, bracketStart, l.Span.End)
+                            let mutable label: string = null
+                            let mutable span = SourceSpan.Empty
 
-                        elements.Add(ML link)
-                    // Another hack: url span = label span => collapsed ref
-                    else if urlSpan = labelSpan then
-                        let label = Node.mkText label (sourceSpanToRange text labelSpan)
-                        let link = MdLink.RC label |> Node.mk linkText linkRange
-                        elements.Add(ML link)
-                    // The last remaining option is full reference
-                    //
-                    // NOTE: there's something off in Markdig's LinkHelper.TryParseLabelTrivia
-                    // This is called from PatchedInlineLinkParser:341.
-                    // TODO: Figure out why there's an incorrect urlSpan (-1 -- 0) returned.
-                    else if not (String.IsNullOrEmpty url) then
-                        let text_ = Node.mkText label (sourceSpanToRange text labelSpan)
-                        let label = Node.mkText url (sourceSpanToRange text urlSpan)
-                        let link = MdLink.RF(text_, label) |> Node.mk linkText linkRange
-                        elements.Add(ML link)
-                else
-                    let label = Node.mkText label (sourceSpanToRange text labelSpan)
-                    let link = MdLink.RS(label) |> Node.mk linkText linkRange
-                    elements.Add(ML link)
+                            if LinkHelper.TryParseLabel(&slice, &label, &span) then
+                                textNode span
+                            else
+                                textNode SourceSpan.Empty
+
+                        if l.IsShortcut then
+                            MdLink.RS firstBrackets
+                        else if linkText.EndsWith("[]") then
+                            MdLink.RC firstBrackets
+                        else
+                            let label = Node.mkText l.Label (sourceSpanToRange text l.LabelSpan)
+                            MdLink.RF(firstBrackets, label)
+
+                elements.Add(ML(Node.mk linkText linkRange link))
             | :? LinkReferenceDefinition as linkDef ->
                 let defRange = sourceSpanToRange text linkDef.Span
 

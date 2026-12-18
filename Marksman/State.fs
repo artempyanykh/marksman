@@ -50,14 +50,7 @@ type ClientDescription = {
         this.info |> Option.exists (fun x -> x.Name = "emacs")
 
     member this.SupportsDocumentEdit: bool =
-        let docChange =
-            monad' {
-                let! ws = this.caps.Workspace
-                let! edit = ws.WorkspaceEdit
-                return! edit.DocumentChanges
-            }
-
-        docChange = Some true
+        WorkspaceEdit.CanUseDocumentChanges this.caps
 
     member this.SupportsStatus: bool =
         match this.caps.Experimental with

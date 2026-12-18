@@ -3,6 +3,8 @@ module Marksman.TextTests
 open Ionide.LanguageServerProtocol.Types
 open Xunit
 
+open Marksman.Misc
+
 [<Fact>]
 let lineMap_empty () =
     let lm = Text.mkLineMap ""
@@ -36,7 +38,7 @@ let applyTextChange_insert_single () =
         Text.applyTextChange
             [|
                 U2.C1 {
-                    Range = Text.mkRange ((0, 1), (0, 1))
+                    Range = Range.Mk(0, 1, 0, 1)
                     RangeLength = Some 0u
                     Text = " Holla!"
                 }
@@ -53,16 +55,8 @@ let applyTextChange_insert_multiple () =
     let actual =
         Text.applyTextChange
             [|
-                U2.C1 {
-                    Range = Text.mkRange ((0, 1), (0, 1))
-                    RangeLength = Some 0u
-                    Text = " H"
-                }
-                U2.C1 {
-                    Range = Text.mkRange ((0, 3), (0, 3))
-                    RangeLength = Some 0u
-                    Text = "i"
-                }
+                U2.C1 { Range = Range.Mk(0, 1, 0, 1); RangeLength = Some 0u; Text = " H" }
+                U2.C1 { Range = Range.Mk(0, 3, 0, 3); RangeLength = Some 0u; Text = "i" }
             |]
             text
 
@@ -76,11 +70,7 @@ let applyTextChange_insert_on_empty () =
     let actual =
         Text.applyTextChange
             [|
-                U2.C1 {
-                    Range = Text.mkRange ((0, 0), (0, 0))
-                    RangeLength = Some 0u
-                    Text = "H"
-                }
+                U2.C1 { Range = Range.Mk(0, 0, 0, 0); RangeLength = Some 0u; Text = "H" }
             |]
             text
 
@@ -94,11 +84,7 @@ let applyTextChange_insert_next_line () =
     let actual =
         Text.applyTextChange
             [|
-                U2.C1 {
-                    Range = Text.mkRange ((1, 0), (1, 0))
-                    RangeLength = Some 0u
-                    Text = "B"
-                }
+                U2.C1 { Range = Range.Mk(1, 0, 1, 0); RangeLength = Some 0u; Text = "B" }
             |]
             text
 
@@ -113,11 +99,7 @@ let applyTextChange_replace_single () =
     let actual =
         Text.applyTextChange
             [|
-                U2.C1 {
-                    Range = Text.mkRange ((0, 0), (0, 5))
-                    RangeLength = Some 5u
-                    Text = "Bye"
-                }
+                U2.C1 { Range = Range.Mk(0, 0, 0, 5); RangeLength = Some 5u; Text = "Bye" }
             |]
             text
 

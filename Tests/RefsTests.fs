@@ -88,7 +88,7 @@ let requireElementAtPos doc line col =
 
 let formatRefs (refs: seq<Doc * Element>) =
     refs
-    |> Seq.map (fun (doc, el) -> Path.GetFileName(Doc.uri doc), el.Range.DebuggerDisplay)
+    |> Seq.map (fun (doc, el) -> Path.GetFileName(Doc.uri doc), el.Range.Display)
     |> Array.ofSeq
 
 module FileLinkTests =

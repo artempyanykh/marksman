@@ -197,10 +197,6 @@ let mkText (content: string) : Text =
     let lineMap = mkLineMap content
     { content = content; lineMap = lineMap }
 
-let mkPosition (line, char) = Position.Mk(line, char)
-
-let mkRange (start, end_) = { Start = mkPosition start; End = mkPosition end_ }
-
 let private applyChangeOne (text: Text) (change: TextDocumentContentChangeEvent) : Text =
     match change with
     | U2.C1 { Range = range; Text = replacement } ->

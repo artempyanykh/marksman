@@ -415,15 +415,25 @@ module DocUrlTests =
 module RegressionTests =
     [<Fact>]
     let no156 () =
+        // Two empty list items per CommonMark. Markdig < 1.0 misparsed this as a setext heading
+        // with a source span past the end of the text.
         let content = "A\n\n-\n-"
+
+        let actual = scrapeString content
+
+        checkInlineSnapshot actual []
+
+    [<Fact>]
+    let setextHeadingAtEof () =
+        let content = "A\n\nB\n-"
 
         let actual = scrapeString content
 
         checkInlineSnapshot actual [
             "H2: range=(2,0)-(3,1); scope=(2,0)-(4,0)"
-            "  text=`-"
+            "  text=`B"
             "-`"
-            "  title=`-"
+            "  title=`B"
             "-` @ (2,0)-(3,1)"
         ]
 

@@ -60,14 +60,23 @@
         <Compile Include="Program.fs"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="FSharp.SystemCommandLine" Version="2.0.0"/>
-        <PackageReference Include="FSharpPlus" Version="1.8.0"/>
+        <PackageReference Include="FSharp.SystemCommandLine" Version="2.3.1"/>
+        <PackageReference Include="FSharpPlus" Version="1.9.1"/>
         <PackageReference Include="Glob" Version="1.1.9"/>
-        <PackageReference Include="Markdig" Version="0.43.0"/>
+        <PackageReference Include="Markdig" Version="1.6.0"/>
         <!--        <PackageReference Include="Ionide.LanguageServerProtocol" Version="0.3.1" />-->
-        <PackageReference Include="Serilog" Version="2.12.0"/>
-        <PackageReference Include="Serilog.Sinks.Console" Version="4.1.0"/>
-        <PackageReference Include="Tomlyn" Version="0.19.0"/>
+        <PackageReference Include="Serilog" Version="4.4.2"/>
+        <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2"/>
+        <PackageReference Include="Tomlyn" Version="2.11.2"/>
+    </ItemGroup>
+    <ItemGroup>
+        <!-- These assemblies are marked trimmable but are used here via reflection, so the
+             trimmer cannot see what is needed and the published binary crashes at runtime
+             (this does not show up in `dotnet test`):
+             * Serilog: FsLibLog (LanguageServerProtocol/FsLibLog.fs) binds to it by name.
+             * StreamJsonRpc: its Newtonsoft.Json formatter instantiates converters by attribute. -->
+        <TrimmerRootAssembly Include="Serilog"/>
+        <TrimmerRootAssembly Include="StreamJsonRpc"/>
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\LanguageServerProtocol\LanguageServerProtocol.fsproj"/>

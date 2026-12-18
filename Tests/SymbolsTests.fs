@@ -99,7 +99,7 @@ module DocSymbols =
 
         let symNames =
             match syms with
-            | First x -> x
+            | U2.C1 x -> x
             | _ -> failwith "Unexpected symbol type"
             |> Array.map (fun x -> x.Name)
 
@@ -122,7 +122,7 @@ module DocSymbols =
 
         let syms =
             match syms with
-            | Second x -> x
+            | U2.C2 x -> x
             | _ -> failwith "Unexpected symbol type"
 
         let names = ResizeArray()

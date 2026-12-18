@@ -1,5 +1,6 @@
 module Marksman.Refactor
 
+open Ionide.LanguageServerProtocol.JsonRpc
 open Ionide.LanguageServerProtocol.Types
 
 open Marksman.Config
@@ -52,15 +53,23 @@ let mkWorkspaceEdit
     for docEdit in docEdits do
         docEdit.Edits |> Array.sortInPlaceWith (fun x y -> -(compare x y))
 
-    let docChanges = docEdits |> Array.map DocumentChange.TextDocumentEdit
-
     if supportsDocumentEdit then
-        { Changes = None; DocumentChanges = Some docChanges }
+        {
+            Changes = None
+            DocumentChanges = Some(docEdits |> Array.map U4.C1)
+            ChangeAnnotations = None
+        }
     else
         {
-            Changes = Some(WorkspaceEdit.DocumentChangesToChanges docChanges)
+            Changes = Some(WorkspaceEdit.DocumentChangesToChanges docEdits)
             DocumentChanges = None
+            ChangeAnnotations = None
         }
+
+let private mkDocumentEdit (doc: Doc) (edits: array<TextEdit>) : TextDocumentEdit = {
+    TextDocument = { Uri = Doc.uri doc; Version = Doc.version doc }
+    Edits = edits |> Array.map U2.C1
+}
 
 let renameMarkdownLabel (newLabel: string) (element: Element) : option<TextEdit> =
     match element with
@@ -76,8 +85,7 @@ let renameMarkdownLabelsInDoc newLabel (doc: Doc, els) =
         Seq.collect (renameMarkdownLabel newLabel >> Option.toArray) els
         |> Array.ofSeq
 
-    let lspDoc = { Uri = (Doc.uri doc); Version = Doc.version doc }
-    { TextDocument = lspDoc; Edits = edits }
+    mkDocumentEdit doc edits
 
 let renameHeadingLink
     (complStyle: ComplWikiStyle)
@@ -157,8 +165,7 @@ let renameHeadingLinksInDoc
             targetEls
         |> Array.ofSeq
 
-    let lspDoc = { Uri = Doc.uri targetDoc; Version = Doc.version targetDoc }
-    { TextDocument = lspDoc; Edits = edits }
+    mkDocumentEdit targetDoc edits
 
 let combineDocumentEdits (e1s: array<TextDocumentEdit>) (e2s: array<TextDocumentEdit>) =
     let deconstruct (x: TextDocumentEdit) = x.TextDocument, x.Edits
@@ -230,9 +237,7 @@ let rename
             Error $"Not a valid title: {newName}"
         else if heading.title.range.ContainsInclusive pos then
             let headingEdit =
-                let lspDoc = { Uri = Doc.uri srcDoc; Version = Doc.version srcDoc }
-                let edit = { Range = heading.title.range; NewText = newName }
-                { TextDocument = lspDoc; Edits = [| edit |] }
+                mkDocumentEdit srcDoc [| { Range = heading.title.range; NewText = newName } |]
 
             let refs = Dest.findElementRefs false folder srcDoc el
             let byDoc = refs |> groupByFirst

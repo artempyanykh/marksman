@@ -109,8 +109,8 @@ module DiagnosticPublicationTests =
 
         Assert.Equal(Some DiagnosticSeverity.Error, sourceDiagnostics[0].Severity)
         Assert.Equal(Some DiagnosticSeverity.Warning, sourceDiagnostics[1].Severity)
-        Assert.Equal(0, sourceDiagnostics[0].Range.Start.Line)
-        Assert.Equal(1, sourceDiagnostics[1].Range.Start.Line)
+        Assert.Equal(0u, sourceDiagnostics[0].Range.Start.Line)
+        Assert.Equal(1u, sourceDiagnostics[1].Range.Start.Line)
 
     [<Fact>]
     let unchangedDiagnosticsProduceNoPublication () =
@@ -221,8 +221,8 @@ module DiagnosticPublicationTests =
             |> Array.find (fun related -> related.Location.Uri = Doc.uri first)
             |> fun related -> related.Location.Range
 
-        Assert.Equal(1, (rangeInFirst priorDiagnostic).Start.Line)
-        Assert.Equal(2, (rangeInFirst latestDiagnostic).Start.Line)
+        Assert.Equal(1u, (rangeInFirst priorDiagnostic).Start.Line)
+        Assert.Equal(2u, (rangeInFirst latestDiagnostic).Start.Line)
 
         Assert.Equal(
             "Ambiguous link to heading 'section' in document 'Target'",

@@ -24,9 +24,9 @@ module Node =
     let range node = node.range
     let data node = node.data
     let inner node = node.data
-    let fmtText (node: TextNode) : string = $"{node.text} @ {node.range}"
-    let fmtUrl (node: UrlEncodedNode) : string = $"{node.text} @ {node.range}"
-    let fmtWiki (node: WikiEncodedNode) : string = $"{node.text} @ {node.range}"
+    let fmtText (node: TextNode) : string = $"{node.text} @ {node.range.Display}"
+    let fmtUrl (node: UrlEncodedNode) : string = $"{node.text} @ {node.range.Display}"
+    let fmtWiki (node: WikiEncodedNode) : string = $"{node.text} @ {node.range.Display}"
 
     let fmtOptText (node: option<TextNode>) : string = fmtOption fmtText node
     let fmtOptUrl (node: option<UrlEncodedNode>) : string = fmtOption fmtUrl node
@@ -55,10 +55,10 @@ module WikiLink =
         let lines = ResizeArray()
 
         wl.doc
-        |> Option.iter (fun d -> $"doc={d.text}; {d.range}" |> lines.Add)
+        |> Option.iter (fun d -> $"doc={d.text}; {d.range.Display}" |> lines.Add)
 
         wl.heading
-        |> Option.iter (fun h -> $"head={h.text}; {h.range}" |> lines.Add)
+        |> Option.iter (fun h -> $"head={h.text}; {h.range.Display}" |> lines.Add)
 
         String.Join(Environment.NewLine, lines)
 
@@ -109,11 +109,11 @@ type Url<'T> = {
             [
                 this.url
                 |> Option.map (fun x -> x.text, x.range)
-                |> Option.map (fun (text, range) -> $"docUrl={text} @ {range}")
+                |> Option.map (fun (text, range) -> $"docUrl={text} @ {range.Display}")
                 |> Option.toList
                 this.anchor
                 |> Option.map (fun x -> x.text, x.range)
-                |> Option.map (fun (text, range) -> $"anchor={text} @ {range}")
+                |> Option.map (fun (text, range) -> $"anchor={text} @ {range.Display}")
                 |> Option.toList
             ]
             |> List.concat
@@ -137,23 +137,13 @@ module Url =
         else
             let docText = url.text.Substring(0, offsetHash)
 
-            let docRange = {
-                url.range with
-                    End = Position.Mk(url.range.Start.Line, url.range.Start.Character + offsetHash)
-            }
+            let docRange = { url.range with End = url.range.Start.NextChar(offsetHash) }
 
             let docUrl = Node.mk docText docRange (coder docText)
 
             let anchorText = url.text.Substring(offsetHash + 1)
 
-            let anchorRange = {
-                url.range with
-                    Start =
-                        Position.Mk(
-                            url.range.Start.Line,
-                            url.range.Start.Character + offsetHash + 1
-                        )
-            }
+            let anchorRange = { url.range with Start = url.range.Start.NextChar(offsetHash + 1) }
 
             let anchor = Node.mk anchorText anchorRange (coder anchorText)
 
@@ -233,7 +223,7 @@ module MdLinkDef =
 type Tag = { name: TextNode }
 
 module Tag =
-    let fmt (t: Tag) = $"name={t.name.text}; range={t.name.range}"
+    let fmt (t: Tag) = $"name={t.name.text}; range={t.name.range.Display}"
 
 type Element =
     | H of Node<Heading>
@@ -272,30 +262,31 @@ let rec private fmtElement =
 and private fmtHeading node =
     let inner = node.data
 
-    let l1 = $"H{inner.level}: range={node.range}; scope={inner.scope}"
+    let l1 =
+        $"H{inner.level}: range={node.range.Display}; scope={inner.scope.Display}"
 
     let l2 = $"  text=`{node.text}`"
 
-    let l3 = $"  title=`{inner.title.text}` @ {inner.title.range}"
+    let l3 = $"  title=`{inner.title.text}` @ {inner.title.range.Display}"
 
     String.Join(Environment.NewLine, [| l1; l2; l3 |])
 
 and private fmtWikiLink node =
-    let first = $"WL: {node.text}; {node.range}"
+    let first = $"WL: {node.text}; {node.range.Display}"
     let rest = (indentFmt WikiLink.fmt) node.data
     String.Join(Environment.NewLine, [ first; rest ])
 
 and private fmtMdLink node =
-    let first = $"ML: {node.text} @ {node.range}"
+    let first = $"ML: {node.text} @ {node.range.Display}"
     let rest = (indentFmt MdLink.fmt) node.data
     String.Join(Environment.NewLine, [ first; rest ])
 
 and private fmtMdLinkDef node =
-    let first = $"MLD: {node.text} @ {node.range}"
+    let first = $"MLD: {node.text} @ {node.range.Display}"
     let rest = (indentFmt MdLinkDef.fmt) node.data
     String.Join(Environment.NewLine, [ first; rest ])
 
-and private fmtTag node = $"T: {Tag.fmt node.data} @ {node.range}"
+and private fmtTag node = $"T: {Tag.fmt node.data} @ {node.range.Display}"
 
 module Heading =
     let fmt = fmtHeading

@@ -214,10 +214,7 @@ module Markdown =
             let endOffset =
                 if Char.IsHighSurrogate(text.content, span.End) then 2 else 1
 
-            {
-                Start = start
-                End = { endInclusive with Character = endInclusive.Character + endOffset }
-            }
+            { Start = start; End = endInclusive.NextChar(endOffset) }
 
 
     let scrapeText (parserSettings: ParserSettings) (text: Text) : array<Element> =

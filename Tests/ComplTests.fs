@@ -284,12 +284,12 @@ module Candidates =
 
             let asTextEdit =
                 function
-                | First te -> te
-                | Second _ -> failwith "Expected a TextEdit"
+                | U2.C1 te -> te
+                | U2.C2 _ -> failwith "Expected a TextEdit"
 
             ci.TextEdit
             |> Option.map asTextEdit
-            |> Option.map (fun te -> $"{te.Range.DebuggerDisplay}: {te.NewText} / {filterText}")
+            |> Option.map (fun te -> $"{te.Range.Display}: {te.NewText} / {filterText}")
             |> Option.defaultValue "<no-edit>"
 
         let lines = Array.map fmtItem completions

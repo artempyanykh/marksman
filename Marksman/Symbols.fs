@@ -123,7 +123,7 @@ let docSymbols
         topLevelHeadings
         |> Seq.map (headingToDocumentSymbol isEmacs cst)
         |> Array.ofSeq
-        |> Second
+        |> U2.C2
     else
         let allHeadings =
             Doc.index >> Index.headings <| doc
@@ -135,7 +135,7 @@ let docSymbols
             |> Seq.map (tagToSymbolInfo (Doc.id doc))
             |> Array.ofSeq
 
-        Array.append allHeadings allTags |> First
+        Array.append allHeadings allTags |> U2.C1
 
 let workspaceSymbols (query: string) (ws: Workspace) : array<SymbolInformation> =
     seq {

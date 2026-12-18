@@ -27,14 +27,27 @@ let documentEdit range text documentUri : WorkspaceEdit =
 
     let workspaceChanges = Map.ofList [ documentUri, [| textEdit |] ]
 
-    { Changes = Some workspaceChanges; DocumentChanges = None }
+    {
+        Changes = Some workspaceChanges
+        DocumentChanges = None
+        ChangeAnnotations = None
+    }
 
 type CreateFileAction = { name: string; newFileUri: DocumentUri }
 
 let createFile newFileUri : WorkspaceEdit =
-    let documentChanges = [| DocumentChange.createFile newFileUri |]
+    let createFile: CreateFile = {
+        Kind = "create"
+        Uri = newFileUri
+        Options = None
+        AnnotationId = None
+    }
 
-    { Changes = None; DocumentChanges = Some documentChanges }
+    {
+        Changes = None
+        DocumentChanges = Some [| U4.C2 createFile |]
+        ChangeAnnotations = None
+    }
 
 let tableOfContentsInner (includeLevels: array<int>) (doc: Doc) : DocumentAction option =
     match TableOfContents.mk includeLevels (Doc.index doc) with
@@ -77,26 +90,29 @@ let tableOfContentsInner (includeLevels: array<int>) (doc: Doc) : DocumentAction
                 match insertionPoint with
                 | DocumentBeginning ->
                     let after =
-                        if isEmpty Text.documentBeginning.Start.Line then "" else emptyLine
-
-                    Text.documentBeginning, "", after
-
-                | Replacing range ->
-                    let before =
-                        if range.Start.Line <= 0 || isEmpty (range.Start.Line - 1) then
+                        if isEmpty (int Text.documentBeginning.Start.Line) then
                             ""
                         else
                             emptyLine
 
-                    let after = if isEmpty (range.End.Line + 1) then "" else emptyLine
+                    Text.documentBeginning, "", after
+
+                | Replacing range ->
+                    let startLine = int range.Start.Line
+
+                    let before =
+                        if startLine <= 0 || isEmpty (startLine - 1) then "" else emptyLine
+
+                    let after = if isEmpty (int range.End.Line + 1) then "" else emptyLine
 
                     range, before, after
 
                 | After range ->
-                    let lineAfterLast = range.End.Line + 1
+                    let lastLine = int range.End.Line
+                    let lineAfterLast = lastLine + 1
                     let newRange = Range.Mk(lineAfterLast, 0, lineAfterLast, 0)
 
-                    let before = if isEmpty range.End.Line then "" else lineBreak
+                    let before = if isEmpty lastLine then "" else lineBreak
                     let after = if isEmpty lineAfterLast then lineBreak else emptyLine
 
                     newRange, before, after

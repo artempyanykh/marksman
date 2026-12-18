@@ -35,9 +35,9 @@ let applyTextChange_insert_single () =
     let actual =
         Text.applyTextChange
             [|
-                {
-                    Range = Some(Text.mkRange ((0, 1), (0, 1)))
-                    RangeLength = Some 0
+                U2.C1 {
+                    Range = Text.mkRange ((0, 1), (0, 1))
+                    RangeLength = Some 0u
                     Text = " Holla!"
                 }
             |]
@@ -53,14 +53,14 @@ let applyTextChange_insert_multiple () =
     let actual =
         Text.applyTextChange
             [|
-                {
-                    Range = Some(Text.mkRange ((0, 1), (0, 1)))
-                    RangeLength = Some 0
+                U2.C1 {
+                    Range = Text.mkRange ((0, 1), (0, 1))
+                    RangeLength = Some 0u
                     Text = " H"
                 }
-                {
-                    Range = Some(Text.mkRange ((0, 3), (0, 3)))
-                    RangeLength = Some 0
+                U2.C1 {
+                    Range = Text.mkRange ((0, 3), (0, 3))
+                    RangeLength = Some 0u
                     Text = "i"
                 }
             |]
@@ -76,9 +76,9 @@ let applyTextChange_insert_on_empty () =
     let actual =
         Text.applyTextChange
             [|
-                {
-                    Range = Some(Text.mkRange ((0, 0), (0, 0)))
-                    RangeLength = Some 0
+                U2.C1 {
+                    Range = Text.mkRange ((0, 0), (0, 0))
+                    RangeLength = Some 0u
                     Text = "H"
                 }
             |]
@@ -94,9 +94,9 @@ let applyTextChange_insert_next_line () =
     let actual =
         Text.applyTextChange
             [|
-                {
-                    Range = Some(Text.mkRange ((1, 0), (1, 0)))
-                    RangeLength = Some 0
+                U2.C1 {
+                    Range = Text.mkRange ((1, 0), (1, 0))
+                    RangeLength = Some 0u
                     Text = "B"
                 }
             |]
@@ -113,9 +113,9 @@ let applyTextChange_replace_single () =
     let actual =
         Text.applyTextChange
             [|
-                {
-                    Range = Some(Text.mkRange ((0, 0), (0, 5)))
-                    RangeLength = Some 5
+                U2.C1 {
+                    Range = Text.mkRange ((0, 0), (0, 5))
+                    RangeLength = Some 5u
                     Text = "Bye"
                 }
             |]

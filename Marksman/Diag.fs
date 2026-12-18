@@ -11,8 +11,6 @@ open Marksman.Folder
 open Marksman.Syms
 open Marksman.Workspace
 
-module Lsp = Ionide.LanguageServerProtocol.Types
-
 open Marksman.Cst
 open Marksman.Index
 open Marksman.Refs
@@ -20,7 +18,7 @@ open Marksman.Refs
 type Entry =
     | AmbiguousLink of Element * Syms.Ref * array<Dest>
     | BrokenLink of Element * Syms.Ref
-    | NonBreakableWhitespace of Lsp.Range
+    | NonBreakableWhitespace of Range
 
 let code: Entry -> string =
     function
@@ -43,10 +41,7 @@ let checkNonBreakingWhitespace (doc: Doc) =
         match headingLike with
         | None -> []
         | Some heading ->
-            let whitespaceRange: Lsp.Range = {
-                Start = { Line = x; Character = heading.Length }
-                End = { Line = x; Character = heading.Length + 1 }
-            }
+            let whitespaceRange = Range.Mk(x, heading.Length, x, heading.Length + 1)
 
             [ NonBreakableWhitespace(whitespaceRange) ])
 
@@ -115,17 +110,17 @@ let refToHuman (ref: Syms.Ref) : string =
     | Syms.IntraRef(Syms.IntraSection heading) -> $"heading '{Slug.toString heading}'"
     | Syms.IntraRef(Syms.IntraLinkDef ld) -> $"link definition with the label '{ld}'"
 
-let diagToLsp (diag: Entry) : Lsp.Diagnostic =
+let diagToLsp (diag: Entry) : Diagnostic =
     match diag with
     | AmbiguousLink(el, ref, dests) ->
         let severity =
             match el with
-            | WL _ -> Lsp.DiagnosticSeverity.Error
-            | ML _ -> Lsp.DiagnosticSeverity.Warning
+            | WL _ -> DiagnosticSeverity.Error
+            | ML _ -> DiagnosticSeverity.Warning
             | H _
             | MLD _
             | T _
-            | YML _ -> Lsp.DiagnosticSeverity.Information
+            | YML _ -> DiagnosticSeverity.Information
 
         let mkRelated dest : DiagnosticRelatedInformation =
             let loc = Dest.location dest
@@ -137,7 +132,7 @@ let diagToLsp (diag: Entry) : Lsp.Diagnostic =
         {
             Range = Element.range el
             Severity = Some severity
-            Code = Some(code diag)
+            Code = Some(U2.C2(code diag))
             CodeDescription = None
             Source = Some "Marksman"
             Message = $"Ambiguous link to {refToHuman ref}"
@@ -148,19 +143,19 @@ let diagToLsp (diag: Entry) : Lsp.Diagnostic =
     | BrokenLink(el, ref) ->
         let severity =
             match el with
-            | WL _ -> Lsp.DiagnosticSeverity.Error
-            | ML _ -> Lsp.DiagnosticSeverity.Warning
+            | WL _ -> DiagnosticSeverity.Error
+            | ML _ -> DiagnosticSeverity.Warning
             | H _
             | MLD _
             | T _
-            | YML _ -> Lsp.DiagnosticSeverity.Information
+            | YML _ -> DiagnosticSeverity.Information
 
         let msg = $"Link to non-existent {refToHuman ref}"
 
         {
             Range = Element.range el
             Severity = Some severity
-            Code = Some(code diag)
+            Code = Some(U2.C2(code diag))
             CodeDescription = None
             Source = Some "Marksman"
             Message = msg
@@ -171,8 +166,8 @@ let diagToLsp (diag: Entry) : Lsp.Diagnostic =
 
     | NonBreakableWhitespace dup -> {
         Range = dup
-        Severity = Some Lsp.DiagnosticSeverity.Warning
-        Code = Some(code diag)
+        Severity = Some DiagnosticSeverity.Warning
+        Code = Some(U2.C2(code diag))
         CodeDescription = None
         Source = Some "Marksman"
         Message =
@@ -182,7 +177,7 @@ let diagToLsp (diag: Entry) : Lsp.Diagnostic =
         Data = None
       }
 
-type FolderDiag = Map<DocId, array<Lsp.Diagnostic>>
+type FolderDiag = Map<DocId, array<Diagnostic>>
 
 type WorkspaceDiag = Map<FolderId, FolderDiag>
 

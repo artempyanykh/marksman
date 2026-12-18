@@ -14,11 +14,17 @@ let editsByFile =
             |> Array.map (fun docChange ->
                 let docEdit =
                     match docChange with
-                    | TextDocumentEdit docEdit -> docEdit
+                    | U4.C1 docEdit -> docEdit
                     | _ -> failwith $"Refactoring should always produce TextDocumentEdits"
 
                 let doc = Path.GetFileName(docEdit.TextDocument.Uri)
-                let ranges = docEdit.Edits |> Array.map (fun x -> x.Range, x.NewText)
+
+                let ranges =
+                    docEdit.Edits
+                    |> Array.map (function
+                        | U2.C1 edit -> edit.Range, edit.NewText
+                        | U2.C2 _ -> failwith "Refactoring should never annotate edits")
+
                 doc, ranges)
             |> Map.ofArray
         | _ ->

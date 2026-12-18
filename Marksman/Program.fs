@@ -71,7 +71,7 @@ let startLSP (args: int * bool) : int =
             requestHandlings
             input
             output
-            MS.MarksmanClient
+            (fun (notiSender, reqSender) -> new MS.MarksmanClient(notiSender, reqSender))
             (fun client -> new MS.MarksmanServer(client))
             Server.defaultRpc
 

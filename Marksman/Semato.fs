@@ -3,6 +3,7 @@ module Marksman.Semato
 
 open Ionide.LanguageServerProtocol.Types
 
+open Marksman.Misc
 open Marksman.Cst
 open Marksman.Index
 
@@ -32,7 +33,7 @@ type Token = {
     typ: TokenType
 } with
 
-    override this.ToString() = $"{this.typ}@{this.range}"
+    override this.ToString() = $"{this.typ}@{this.range.Display}"
 
 module Token =
     // We don't use modifiers in the encoding currently
@@ -40,23 +41,23 @@ module Token =
     let private Modifiers = 0u
 
     let private isSingleLine tok = tok.range.Start.Line = tok.range.End.Line
-    let private lenSingleLine tok = tok.range.End.Character - tok.range.Start.Character
+    let private lenSingleLine tok = int tok.range.End.Character - int tok.range.Start.Character
 
     let private deltaEncode prevTok curTok =
         assert (isSingleLine curTok)
 
         let deltaLine, deltaChar =
             match prevTok with
-            | None -> curTok.range.Start.Line, curTok.range.Start.Character
+            | None -> int curTok.range.Start.Line, int curTok.range.Start.Character
             | Some prevTok ->
-                let deltaLine = curTok.range.Start.Line - prevTok.range.Start.Line
+                let deltaLine = int curTok.range.Start.Line - int prevTok.range.Start.Line
                 assert (deltaLine >= 0)
 
                 let deltaChar =
                     if deltaLine = 0 then
-                        curTok.range.Start.Character - prevTok.range.Start.Character
+                        int curTok.range.Start.Character - int prevTok.range.Start.Character
                     else
-                        curTok.range.Start.Character
+                        int curTok.range.Start.Character
 
                 assert (deltaChar >= 0)
 

@@ -215,19 +215,29 @@ let indentFmt (fmtA: 'A -> string) (a: 'A) =
     String.Join(Environment.NewLine, indentedLines)
 
 
+// LSP positions are unsigned, while offsets into strings and arrays are ints. `Mk` takes ints so
+// that code deriving positions from offsets doesn't have to convert at every call site.
 type Position with
 
-    static member Mk(line: int, char: int) : Position = { Line = line; Character = char }
+    static member Mk(line: int, char: int) : Position = {
+        Line = uint32 line
+        Character = uint32 char
+    }
+
     static member MkLine(line: int) : Position = Position.Mk(line, 0)
+
+    /// `(line,char)`; the format of positions in logs, errors and test snapshots.
+    member this.Display: string = $"({this.Line},{this.Character})"
+
     // TODO: use text for precise loc
-    member this.NextChar(n: int) : Position = { Line = this.Line; Character = this.Character + n }
+    member this.NextChar(n: int) : Position = Position.Mk(int this.Line, int this.Character + n)
 
     // TODO: use text for precise loc
     member this.PrevChar(n: int) : Position =
-        if this.Character <= n then
-            failwith $"Start of line doesn't have a previous char: {this}"
+        if int this.Character <= n then
+            failwith $"Start of line doesn't have a previous char: {this.Display}"
         else
-            { Line = this.Line; Character = this.Character - n }
+            Position.Mk(int this.Line, int this.Character - n)
 
 type Range with
 
@@ -235,6 +245,9 @@ type Range with
         Start = Position.Mk(startLine, startChar)
         End = Position.Mk(endLine, endChar)
     }
+
+    /// `(line,char)-(line,char)`
+    member this.Display: string = $"{this.Start.Display}-{this.End.Display}"
 
     static member Mk(start: Position, end_: Position) : Range = { Start = start; End = end_ }
 

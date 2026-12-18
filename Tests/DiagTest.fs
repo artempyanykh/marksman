@@ -41,11 +41,11 @@ let nonBreakingWhitespace () =
 
     match (checkNonBreakingWhitespace doc) with
     | [ NonBreakableWhitespace range ] ->
-        Assert.Equal(1, range.Start.Line)
-        Assert.Equal(1, range.End.Line)
+        Assert.Equal(1u, range.Start.Line)
+        Assert.Equal(1u, range.End.Line)
 
-        Assert.Equal(2, range.Start.Character)
-        Assert.Equal(3, range.End.Character)
+        Assert.Equal(2u, range.Start.Character)
+        Assert.Equal(3u, range.End.Character)
     | _ -> failwith "Expected NonBreakingWhitespace diagnostic"
 
 [<Fact>]
@@ -212,8 +212,8 @@ module AffectedDocumentTests =
                 |> fun range -> range.Start.Line
             | diagnostic -> failwith $"Expected an ambiguous link, got {diagnostic}"
 
-        Assert.Equal(1, relatedLine before)
-        Assert.Equal(2, relatedLine after)
+        Assert.Equal(1u, relatedLine before)
+        Assert.Equal(2u, relatedLine after)
         Assert.Equal<Set<DocId>>(Set.ofList [ source.Id; target.Id ], affected before after)
 
     [<Fact>]

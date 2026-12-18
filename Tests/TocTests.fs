@@ -52,8 +52,8 @@ module DetectToc =
 
 
         Assert.Equal(tocText.TrimEnd(), expectedTocText.TrimEnd())
-        Assert.Equal(3, toc.End.Line)
-        Assert.Equal(EndMarker.Length, toc.End.Character)
+        Assert.Equal(3u, toc.End.Line)
+        Assert.Equal(uint32 EndMarker.Length, toc.End.Character)
 
 module CreateToc =
     [<Fact>]

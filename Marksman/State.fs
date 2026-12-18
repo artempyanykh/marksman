@@ -38,7 +38,7 @@ module InitOptions =
             { preferredTextSyncKind = kind }
 
 type ClientDescription = {
-    info: ClientInfo option
+    info: _InitializeParamsClientInfo option
     caps: ClientCapabilities
     opts: InitOptions
 } with
@@ -94,6 +94,7 @@ module ClientDescription =
         caps = {
             Workspace = None
             TextDocument = None
+            NotebookDocument = None
             General = None
             Experimental = None
             Window = None
@@ -102,7 +103,7 @@ module ClientDescription =
     }
 
     let ofParams (par: InitializeParams) : ClientDescription =
-        let caps = par.Capabilities |> Option.defaultValue empty.caps
+        let caps = par.Capabilities
 
         let opts =
             par.InitializationOptions

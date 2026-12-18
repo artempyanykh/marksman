@@ -5,6 +5,7 @@ open Xunit
 
 module LspServer = Ionide.LanguageServerProtocol.Server
 
+open Marksman.Misc
 open Marksman.State
 
 open Marksman.Helpers
@@ -24,7 +25,7 @@ let basicHeaderLenses () =
 
     let lenses =
         Lenses.forDoc ClientDescription.empty f d1
-        |> Array.map (fun lens -> $"{lens.Command.Value}, {lens.Range}")
+        |> Array.map (fun lens -> $"{lens.Command.Value}, {lens.Range.Display}")
 
     checkInlineSnapshot id lenses [
         "{ Title = \"1 reference\""
@@ -84,7 +85,7 @@ let basicLinkDefLenses () =
 
     let lenses =
         Lenses.forDoc ClientDescription.empty f d1
-        |> Array.map (fun lens -> $"{lens.Command.Value}, {lens.Range}")
+        |> Array.map (fun lens -> $"{lens.Command.Value}, {lens.Range.Display}")
 
     checkInlineSnapshot id lenses [
         "{ Title = \"2 references\""

@@ -192,11 +192,7 @@ module DocTest =
         let insertChange = {
             TextDocument = { Uri = RootedRelPath.toSystem dummyPath.Path; Version = 1 }
             ContentChanges = [|
-                {
-                    Range = Some(Range.Mk(0, 0, 0, 0))
-                    RangeLength = Some 0
-                    Text = "["
-                }
+                U2.C1 { Range = Range.Mk(0, 0, 0, 0); RangeLength = Some 0u; Text = "[" }
             |]
         }
 

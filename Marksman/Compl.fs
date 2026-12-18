@@ -34,11 +34,12 @@ type PartialElement =
     override this.ToString() =
         match this with
         | PartialElement.WikiLink(dest, heading, range) ->
-            $"WL {range}: dest={Node.fmtOptWiki dest}; heading={Node.fmtOptWiki heading}"
+            $"WL {range.Display}: dest={Node.fmtOptWiki dest}; heading={Node.fmtOptWiki heading}"
         | PartialElement.InlineLink(text, path, anchor, range) ->
-            $"IL {range}: text={Node.fmtOptText text}; path={Node.fmtOptUrl path}; anchor={Node.fmtOptUrl anchor}"
-        | PartialElement.ReferenceLink(label, range) -> $"RL {range}: label={Node.fmtOptText label}"
-        | TagOpening pos -> $"TO: cursorPos={pos}"
+            $"IL {range.Display}: text={Node.fmtOptText text}; path={Node.fmtOptUrl path}; anchor={Node.fmtOptUrl anchor}"
+        | PartialElement.ReferenceLink(label, range) ->
+            $"RL {range.Display}: label={Node.fmtOptText label}"
+        | TagOpening pos -> $"TO: cursorPos={pos.Display}"
 
 module PartialElement =
     open FSharpPlus.Operators
@@ -387,7 +388,7 @@ module Completions =
                 Some {
                     CompletionItem.Create(targetName) with
                         Detail = Some(Doc.pathFromRoot doc |> RelPath.toSystem)
-                        TextEdit = Some(First textEdit)
+                        TextEdit = Some(U2.C1 textEdit)
                         FilterText = Some filterText
                         Kind = Some CompletionItemKind.Reference
                 }
@@ -403,7 +404,7 @@ module Completions =
                 Some {
                     CompletionItem.Create(targetName) with
                         Detail = Some(Doc.pathFromRoot doc |> RelPath.toSystem)
-                        TextEdit = Some(First textEdit)
+                        TextEdit = Some(U2.C1 textEdit)
                         FilterText = Some targetName
                         Kind = Some CompletionItemKind.Reference
                 }
@@ -435,7 +436,7 @@ module Completions =
 
             Some {
                 CompletionItem.Create(completionHeading) with
-                    TextEdit = Some(First textEdit)
+                    TextEdit = Some(U2.C1 textEdit)
                     FilterText = Some newText
                     Kind = Some CompletionItemKind.Reference
             }
@@ -481,7 +482,7 @@ module Completions =
             Some {
                 CompletionItem.Create(label) with
                     Detail = Some(Doc.pathFromRoot doc |> RelPath.toSystem)
-                    TextEdit = Some(First textEdit)
+                    TextEdit = Some(U2.C1 textEdit)
                     FilterText = Some filterText
                     Kind = Some CompletionItemKind.Reference
             }
@@ -518,8 +519,8 @@ module Completions =
             Some {
                 CompletionItem.Create(linkDefLabel) with
                     Detail = MdLinkDef.titleContent def
-                    Documentation = MdLinkDef.urlContent def |> Documentation.String |> Some
-                    TextEdit = Some(First textEdit)
+                    Documentation = MdLinkDef.urlContent def |> U2.C1 |> Some
+                    TextEdit = Some(U2.C1 textEdit)
                     FilterText = Some newText
                     Kind = Some CompletionItemKind.Reference
             }
@@ -537,7 +538,7 @@ module Completions =
                 CompletionItem.Create(targetPath) with
                     Detail = detail
                     TextEdit =
-                        Some(First { Range = Range.Mk(pos, pos); NewText = targetPathEncoded })
+                        Some(U2.C1 { Range = Range.Mk(pos, pos); NewText = targetPathEncoded })
                     Kind = Some CompletionItemKind.Reference
             }
         | E(ML { data = MdLink.IL(_, Some url, _) }) ->
@@ -546,7 +547,7 @@ module Completions =
                 Some {
                     CompletionItem.Create(targetPath) with
                         Detail = detail
-                        TextEdit = Some(First { Range = url.range; NewText = targetPathEncoded })
+                        TextEdit = Some(U2.C1 { Range = url.range; NewText = targetPathEncoded })
                         Kind = Some CompletionItemKind.Reference
                 }
             | _ -> None
@@ -559,7 +560,7 @@ module Completions =
             Some {
                 CompletionItem.Create(targetPath) with
                     Detail = detail
-                    TextEdit = Some(First { Range = range; NewText = targetPathEncoded })
+                    TextEdit = Some(U2.C1 { Range = range; NewText = targetPathEncoded })
                     Kind = Some CompletionItemKind.Reference
             }
         | PE(PartialElement.InlineLink(Some text, _path, None, range)) ->
@@ -569,7 +570,7 @@ module Completions =
             Some {
                 CompletionItem.Create(targetPath) with
                     Detail = detail
-                    TextEdit = Some(First { Range = range; NewText = newText })
+                    TextEdit = Some(U2.C1 { Range = range; NewText = newText })
                     FilterText = Some newText
                     Kind = Some CompletionItemKind.Reference
             }
@@ -592,7 +593,7 @@ module Completions =
 
                 Some {
                     CompletionItem.Create(completionHeading) with
-                        TextEdit = Some(First { Range = anchor.range; NewText = newText })
+                        TextEdit = Some(U2.C1 { Range = anchor.range; NewText = newText })
                         FilterText = Some newText
                         Kind = Some CompletionItemKind.Reference
                 }
@@ -602,7 +603,7 @@ module Completions =
 
             Some {
                 CompletionItem.Create(completionHeading) with
-                    TextEdit = Some(First { Range = range; NewText = newText })
+                    TextEdit = Some(U2.C1 { Range = range; NewText = newText })
                     FilterText = Some newText
                     Kind = Some CompletionItemKind.Reference
             }
@@ -633,7 +634,7 @@ module Completions =
                 Some {
                     CompletionItem.Create(label) with
                         Detail = detail
-                        TextEdit = Some(First { Range = newRange; NewText = newText })
+                        TextEdit = Some(U2.C1 { Range = newRange; NewText = newText })
                         FilterText = Some filterText
                         Kind = Some CompletionItemKind.Reference
                 }
@@ -647,7 +648,7 @@ module Completions =
             Some {
                 CompletionItem.Create(label) with
                     Detail = detail
-                    TextEdit = Some(First { Range = range; NewText = newText })
+                    TextEdit = Some(U2.C1 { Range = range; NewText = newText })
                     FilterText = Some filterText
                     Kind = Some CompletionItemKind.Reference
             }
@@ -675,7 +676,7 @@ module Completions =
             Some {
                 CompletionItem.Create(label) with
                     Detail = Some detail
-                    TextEdit = Some(First { Range = range; NewText = label })
+                    TextEdit = Some(U2.C1 { Range = range; NewText = label })
                     Kind = Some CompletionItemKind.Reference
             }
 

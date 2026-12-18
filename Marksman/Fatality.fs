@@ -9,7 +9,7 @@ open Marksman.Workspace
 let abort (stateOpt: Option<State>) (ex: exn) =
     let marksmanVersion = getAssemblyVersion ()
 
-    let clientDebugOut ({ Name = name; Version = versionOpt }: ClientInfo) =
+    let clientDebugOut ({ Name = name; Version = versionOpt }: _InitializeParamsClientInfo) =
         eprintf $"Client: {name}"
         Option.iter (fun v -> eprintf $"{v}") versionOpt
         eprintfn ""

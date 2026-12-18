@@ -6,6 +6,7 @@ open System.IO
 open Microsoft.FSharp.Control
 
 open Ionide.LanguageServerProtocol
+open Ionide.LanguageServerProtocol.JsonRpc
 open Ionide.LanguageServerProtocol.Types
 open Ionide.LanguageServerProtocol.Server
 open Ionide.LanguageServerProtocol.Logging
@@ -89,16 +90,13 @@ module ServerUtil =
         (textSyncKind: TextSync)
         (par: InitializeParams)
         : ServerCapabilities =
-        let workspaceFoldersCaps = {
-            Supported = Some true
-            ChangeNotifications = Some(Second true)
-        }
+        let workspaceFoldersCaps = { Supported = Some true; ChangeNotifications = Some(U2.C2 true) }
 
         let glob = mkWatchGlob markdownExts
 
         let markdownFilePattern = {
             Glob = glob
-            Matches = Some FileOperationPatternKind.File
+            Matches = Some FileOperationPatternKind.file
             Options = Some { IgnoreCase = Some true }
         }
 
@@ -107,7 +105,7 @@ module ServerUtil =
         }
 
         let workspaceFileCaps = {
-            WorkspaceFileOperationsServerCapabilities.Default with
+            FileOperationOptions.Default with
                 DidCreate = Some markdownFileRegistration
                 DidDelete = Some markdownFileRegistration
                 // VSCode behaves weirdly when communicating file renames, so let's turn this off.
@@ -118,7 +116,7 @@ module ServerUtil =
                 DidRename = None
         }
 
-        let workspaceCaps = {
+        let workspaceCaps: ServerCapabilitiesWorkspace = {
             WorkspaceFolders = Some workspaceFoldersCaps
             FileOperations = Some workspaceFileCaps
         }
@@ -137,40 +135,51 @@ module ServerUtil =
 
         let clientDesc = ClientDescription.ofParams par
 
-        let codeActionOptions = { CodeActionKinds = None; ResolveProvider = Some false }
+        let codeActionOptions = {
+            WorkDoneProgress = None
+            CodeActionKinds = None
+            ResolveProvider = Some false
+        }
 
         let renameOptions =
             if clientDesc.SupportsPrepareRename then
-                { PrepareProvider = Some true } |> U2.Second |> Some
+                Some(U2.C2 { WorkDoneProgress = None; PrepareProvider = Some true })
             else
-                Some(U2.First true)
+                Some(U2.C1 true)
 
         {
             ServerCapabilities.Default with
                 Workspace = Some workspaceCaps
-                WorkspaceSymbolProvider = Some(First <| not clientDesc.IsVSCode)
-                TextDocumentSync = Some textSyncCaps
-                DocumentSymbolProvider = Some(First <| not clientDesc.IsVSCode)
+                WorkspaceSymbolProvider = Some(U2.C1 <| not clientDesc.IsVSCode)
+                TextDocumentSync = Some(U2.C1 textSyncCaps)
+                DocumentSymbolProvider = Some(U2.C1 <| not clientDesc.IsVSCode)
                 CompletionProvider =
                     Some {
-                        TriggerCharacters = Some [| '['; '#'; '(' |]
+                        WorkDoneProgress = None
+                        TriggerCharacters = Some [| "["; "#"; "(" |]
                         ResolveProvider = None
                         AllCommitCharacters = None
                         CompletionItem = None
                     }
-                DefinitionProvider = Some true
-                HoverProvider = Some true
-                ReferencesProvider = Some true
-                CodeActionProvider = Some(Second codeActionOptions)
+                DefinitionProvider = Some(U2.C1 true)
+                HoverProvider = Some(U2.C1 true)
+                ReferencesProvider = Some(U2.C1 true)
+                CodeActionProvider = Some(U2.C2 codeActionOptions)
                 SemanticTokensProvider =
-                    Some {
-                        Legend = { TokenTypes = Semato.TokenType.mapping; TokenModifiers = [||] }
-                        Range = Some true
-                        Full = { Delta = Some false } |> U2.Second |> Some
-                    }
+                    Some(
+                        U2.C1 {
+                            WorkDoneProgress = None
+                            Legend = {
+                                TokenTypes = Semato.TokenType.mapping
+                                TokenModifiers = [||]
+                            }
+                            Range = Some(U2.C1 true)
+                            Full = Some(U2.C2 { Delta = Some false })
+                        }
+                    )
                 RenameProvider = renameOptions
-                CodeLensProvider = Some { ResolveProvider = None }
-                ExecuteCommandProvider = Some { commands = Some [||] }
+                CodeLensProvider = Some { WorkDoneProgress = None; ResolveProvider = None }
+                ExecuteCommandProvider = Some { WorkDoneProgress = None; Commands = [||] }
         }
 
 type MarksmanStatusParams = { state: string; docCount: int }
@@ -603,7 +612,7 @@ type MarksmanServer(client: MarksmanClient) =
 
     override this.Shutdown() =
         logger.trace (Log.setMessage "Preparing for shutdown")
-        async.Return()
+        AsyncLspResult.success ()
 
     override this.Exit() =
         logger.trace (Log.setMessage "Exiting")
@@ -756,7 +765,7 @@ type MarksmanServer(client: MarksmanClient) =
         <| fun state ->
             let ws = State.workspace state
             let symbols = Symbols.workspaceSymbols pars.Query ws
-            LspResult.success (Some <| First symbols)
+            LspResult.success (Some <| U2.C1 symbols)
 
     override this.TextDocumentDocumentSymbol(par: DocumentSymbolParams) =
         withState
@@ -794,7 +803,7 @@ type MarksmanServer(client: MarksmanClient) =
                     | candidates ->
                         let isIncomplete = Array.length candidates >= maxCompletions
 
-                        {
+                        U2.C2 {
                             IsIncomplete = isIncomplete
                             Items = candidates
                             ItemDefaults = None
@@ -803,7 +812,7 @@ type MarksmanServer(client: MarksmanClient) =
 
             LspResult.success candidates
 
-    override this.TextDocumentDefinition(par: TextDocumentPositionParams) =
+    override this.TextDocumentDefinition(par: DefinitionParams) =
         withState
         <| fun state ->
             let docUri = par.TextDocument.Uri |> UriWith.mkAbs
@@ -824,13 +833,13 @@ type MarksmanServer(client: MarksmanClient) =
                         |> Array.ofSeq
 
                     if locs.Length = 0 then return! None
-                    else if locs.Length = 1 then GotoResult.Single locs[0]
-                    else GotoResult.Multiple locs
+                    else if locs.Length = 1 then U2.C1(U2.C1 locs[0])
+                    else U2.C1(U2.C2 locs)
                 }
 
             LspResult.success goto
 
-    override this.TextDocumentHover(par: TextDocumentPositionParams) =
+    override this.TextDocumentHover(par: HoverParams) =
         withState
         <| fun state ->
             let docUri = par.TextDocument.Uri |> UriWith.mkAbs
@@ -847,12 +856,12 @@ type MarksmanServer(client: MarksmanClient) =
 
                     let destScope = Dest.scope ref
 
-                    let content =
-                        (Dest.doc >> Doc.text <| ref).Substring destScope
-                        |> markdown
-                        |> MarkupContent
+                    let content = {
+                        Kind = MarkupKind.Markdown
+                        Value = (Dest.doc >> Doc.text <| ref).Substring destScope
+                    }
 
-                    let hover = { Contents = content; Range = None }
+                    let hover = { Contents = U3.C1 content; Range = None }
 
                     hover
                 }
@@ -874,7 +883,7 @@ type MarksmanServer(client: MarksmanClient) =
                         logger.warn (
                             Log.setMessage "Could not find an element for 'TextDocumentReferences'"
                             >> Log.addContext "doc" curDoc.Id
-                            >> Log.addContext "pos" par.Position
+                            >> Log.addContext "pos" par.Position.Display
                         )
 
                         None
@@ -966,7 +975,7 @@ type MarksmanServer(client: MarksmanClient) =
 
                 let codeActions: TextDocumentCodeActionResult =
                     Array.concat [| tocAction; createMissingFileAction |]
-                    |> Array.map U2.Second
+                    |> Array.map U2.C2
 
                 Mutation.output (LspResult.success (Some codeActions))
 
@@ -1006,7 +1015,7 @@ type MarksmanServer(client: MarksmanClient) =
                     return! Refactor.renameRange srcDoc pars.Position
                 }
 
-            Mutation.output (renameRange |> Option.map PrepareRenameResult.Range |> Ok)
+            Mutation.output (renameRange |> Option.map U3.C1 |> Ok)
 
 
     override this.TextDocumentCodeLens(pars) =
@@ -1027,7 +1036,7 @@ type MarksmanServer(client: MarksmanClient) =
             // Code lenses need an associated command. We provide a dummy implementation here
             // because 'showing references' need to be handled by the client and it's a bit too much
             // hassle to do this for every client.
-            AsyncLspResult.success (JToken.FromObject(0))
+            AsyncLspResult.success (Some(JToken.FromObject(0)))
         else
             AsyncLspResult.invalidParams $"Command {pars.Command} is unsupported"
 

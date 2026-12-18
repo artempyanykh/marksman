@@ -37,7 +37,7 @@ type LineMap =
         | Some lineIdx ->
             let start, _ = this.Map[lineIdx]
 
-            Some { Line = lineIdx; Character = offset - start }
+            Some(Position.Mk(lineIdx, offset - start))
         | _ -> None
 
     member this.FindPosition(offset: int) : Position =
@@ -45,17 +45,19 @@ type LineMap =
         |> Option.defaultWith (fun _ -> failwith $"Couldn't find offset's position: {offset}")
 
     member this.TryFindOffset(pos: Position) : option<int> =
-        if pos.Line >= this.Map.Length then
+        let line = int pos.Line
+
+        if line >= this.Map.Length then
             None
         else
-            let start, end_ = this.Map[pos.Line]
-            let offset = start + pos.Character
+            let start, end_ = this.Map[line]
+            let offset = start + int pos.Character
 
             if offset > end_ then None else Some(offset)
 
     member this.FindOffset(pos: Position) : int =
         this.TryFindOffset(pos)
-        |> Option.defaultWith (fun _ -> failwith $"Position outside of line map: {pos}")
+        |> Option.defaultWith (fun _ -> failwith $"Position outside of line map: {pos.Display}")
 
     member this.TryFindRange(range: Range) : option<int> * option<int> =
         let start = this.TryFindOffset range.Start
@@ -65,8 +67,8 @@ type LineMap =
     member this.FindRange(range: Range) : CharRange =
         match this.TryFindRange range with
         | Some s, Some e -> s, e
-        | None, _ -> failwith $"Range start outside of line map: {range}"
-        | _, None -> failwith $"Range end outside of line map: {range}"
+        | None, _ -> failwith $"Range start outside of line map: {range.Display}"
+        | _, None -> failwith $"Range end outside of line map: {range.Display}"
 
 
 [<CustomEquality; CustomComparison>]
@@ -138,14 +140,11 @@ type Text = {
 
     member this.FullRange() : Range =
         let lineNum = this.lineMap.Map.Length - 1
-        let start = { Line = 0; Character = 0 }
-        let end_ = { Line = lineNum; Character = 0 }
-        { Start = start; End = end_ }
+        Range.Mk(0, 0, lineNum, 0)
 
     member this.EndRange() : Range =
         let lineNum = this.lineMap.Map.Length - 1
-        let end_ = { Line = lineNum; Character = 0 }
-        { Start = end_; End = end_ }
+        Range.Mk(lineNum, 0, lineNum, 0)
 
 type internal TrackingTextReader(baseReader: TextReader) =
     inherit TextReader()
@@ -198,13 +197,13 @@ let mkText (content: string) : Text =
     let lineMap = mkLineMap content
     { content = content; lineMap = lineMap }
 
-let mkPosition (line, char) = { Line = line; Character = char }
+let mkPosition (line, char) = Position.Mk(line, char)
 
 let mkRange (start, end_) = { Start = mkPosition start; End = mkPosition end_ }
 
 let private applyChangeOne (text: Text) (change: TextDocumentContentChangeEvent) : Text =
-    match change.Range with
-    | Some range ->
+    match change with
+    | U2.C1 { Range = range; Text = replacement } ->
         let lineMap = text.lineMap
         let start = range.Start |> lineMap.FindOffset
         let end_ = range.End |> lineMap.FindOffset
@@ -214,11 +213,11 @@ let private applyChangeOne (text: Text) (change: TextDocumentContentChangeEvent)
         let newContent =
             StringBuilder(text.content)
                 .Remove(start, length)
-                .Insert(start, change.Text)
+                .Insert(start, replacement)
                 .ToString()
 
         mkText newContent
-    | None -> mkText change.Text
+    | U2.C2 { Text = fullContent } -> mkText fullContent
 
 let applyTextChange (changeEvents: array<TextDocumentContentChangeEvent>) (text: Text) : Text =
     Array.fold applyChangeOne text changeEvents
@@ -332,7 +331,7 @@ module Span =
 
         let stop = span.text.lineMap.FindPosition(span.end_)
 
-        Range.Mk(start.Line, start.Character, stop.Line, stop.Character)
+        Range.Mk(start, stop)
 
     let startCursor span : option<Cursor> =
         if span.start < span.end_ then
@@ -373,7 +372,7 @@ type Line = {
 module Line =
     let ofPos (text: Text) (pos: Position) =
         if text.lineMap.TryFindOffset pos |> Option.isSome then
-            Some { text = text; line = pos.Line }
+            Some { text = text; line = int pos.Line }
         else
             None
 

@@ -64,6 +64,12 @@ endif
 
 RID := $(OS_ID)-$(ARCH_ID)
 
+# Where `make publish` puts the self-contained binary
+PUBLISHED_BINARY := Marksman/bin/Release/net10.0/$(RID)/publish/marksman
+ifeq ($(OS_ID),win)
+	PUBLISHED_BINARY := $(PUBLISHED_BINARY).exe
+endif
+
 .PHONY: setup
 setup:
 	dotnet tool restore
@@ -76,8 +82,12 @@ check: setup
 build:
 	dotnet build Marksman/Marksman.fsproj
 
+# Besides the in-process tests, this runs E2ETests against the published binary: trimming and
+# single-file packaging can break the binary in ways the in-process tests cannot see.
+# Plain `dotnet test` skips E2ETests.
 .PHONY: test
-test:
+test: export MARKSMAN_E2E_BINARY := $(CURDIR)/$(PUBLISHED_BINARY)
+test: publish
 	dotnet test
 
 .PHONY: clean
@@ -97,6 +107,7 @@ fmt: setup
 	dotnet fantomas Marksman
 	dotnet fantomas Tests
 	dotnet fantomas Benchmarks
+	dotnet fantomas E2ETests
 ifneq ($(OS_ID),win)
 	xmllint Marksman/Marksman.fsproj -o Marksman/Marksman.fsproj
 endif
@@ -141,7 +152,7 @@ install: publish
 else
 install: publish
 	mkdir -p $(PREFIX)/bin
-	install -m755 Marksman/bin/Release/net10.0/$(RID)/publish/marksman $(PREFIX)/bin
+	install -m755 $(PUBLISHED_BINARY) $(PREFIX)/bin
 endif
 
 .PHONY: uninstall

@@ -36,5 +36,5 @@ jobs:
         run: make check
         if: ${{ matrix.os == 'ubuntu-latest' }}
 
-      - name: Test with the dotnet CLI
-        run: dotnet test
+      - name: Test, including the published binary
+        run: make test

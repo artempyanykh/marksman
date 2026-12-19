@@ -733,27 +733,35 @@ module Candidates =
         targetDocs |> Seq.collect prepareForDoc
 
     let findLinkDefCandidates (_folder: Folder) (srcDoc: Doc) (input: string) : seq<MdLinkDef> =
-        Index.filterLinkDefs
-            (LinkLabel.isSubSequenceOf (LinkLabel.ofString input))
-            (Doc.index srcDoc)
+        let inputLabel = LinkLabel.ofString input
+
+        seq {
+            for sym, els in Structure.Structure.symbolsWithConcrete (Doc.structure srcDoc) do
+                match sym with
+                | Syms.Sym.Def(Syms.LinkDef label) when LinkLabel.isSubSequenceOf inputLabel label ->
+                    yield! els |> Seq.choose Element.asLinkDef
+                | _ -> ()
+        }
+        |> Seq.sortBy Node.range
         |> Seq.map Node.data
 
     let findTagCandidates (folder: Folder) (_srcDoc: Doc) (input: string) : seq<string * int> =
-        let matchingTags =
-            seq {
-                for doc in Folder.docs folder do
-                    for tag in Index.tags (Doc.index doc) do
-                        let tagName = tag.data.name.text
+        let inputLower = input.ToLowerInvariant()
 
-                        if
-                            input.ToLowerInvariant().IsSubSequenceOf(tagName.ToLowerInvariant())
-                            && not (input.Equals(tagName))
-                        then
-                            yield tagName
-            }
-            |> Seq.countBy id
-
-        matchingTags
+        seq {
+            for doc in Folder.docs folder do
+                for sym, els in Structure.Structure.symbolsWithConcrete (Doc.structure doc) do
+                    match sym with
+                    | Syms.Sym.Tag(Syms.Tag tagName) when
+                        inputLower.IsSubSequenceOf(tagName.ToLowerInvariant())
+                        && not (input.Equals(tagName))
+                        ->
+                        // The tag is used as many times as it has elements
+                        yield tagName, Set.count els
+                    | _ -> ()
+        }
+        |> Seq.groupBy fst
+        |> Seq.map (fun (tagName, uses) -> tagName, Seq.sumBy snd uses)
 
 let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
     let link () = Doc.cst doc |> Cst.linkAtPos pos |> Option.map E

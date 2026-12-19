@@ -632,17 +632,17 @@ module Candidates =
         [<Fact>]
         let tagOpening () =
             checkCandidates folder doc1 "And an opening #<|> " [
-                "(1,16)-(1,16): tag / <no-filter>"
                 "(1,16)-(1,16): anotherTag / <no-filter>"
                 "(1,16)-(1,16): ta / <no-filter>"
-                "(1,16)-(1,16): somethingElse / <no-filter>"
+                "(1,16)-(1,16): tag / <no-filter>"
                 "(1,16)-(1,16): otherDocTag / <no-filter>"
+                "(1,16)-(1,16): somethingElse / <no-filter>"
             ]
 
         [<Fact>]
         let tagWithName () =
             checkCandidates folder doc1 "And partial #ta<|> " [
-                "(2,13)-(2,15): tag / <no-filter>"
                 "(2,13)-(2,15): anotherTag / <no-filter>"
+                "(2,13)-(2,15): tag / <no-filter>"
                 "(2,13)-(2,15): otherDocTag / <no-filter>"
             ]

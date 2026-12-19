@@ -20,6 +20,13 @@ module InternNameTests =
         |> Option.map (InternPath.toRel >> RelPath.toSystem)
 
     [<Fact>]
+    let emptyName () =
+        let folder = dummyRootPath [ "rootFolder" ] |> mkFolderId
+        let docPath = dummyRootPath [ "rootFolder"; "doc1.md" ] |> mkDocId folder
+
+        Assert.Equal(None, internAsPath docPath "")
+
+    [<Fact>]
     let relPath_1 () =
         let folder = dummyRootPath [ "rootFolder" ] |> mkFolderId
 

@@ -114,17 +114,14 @@ module InternName =
                 ExactAbs namePath)
         else
             try
-                let rawNamePath =
-                    LocalPath.ofSystem (UrlEncoded.mkUnchecked name |> UrlEncoded.decode)
-
-                if LocalPath.hasDotComponents rawNamePath then
+                match LocalPath.tryOfSystem (UrlEncoded.mkUnchecked name |> UrlEncoded.decode) with
+                | None -> None
+                | Some rawNamePath when LocalPath.hasDotComponents rawNamePath ->
                     RootedRelPath.directory src.Path
                     |> Option.bind (fun dir -> RootedRelPath.combine dir rawNamePath)
                     |> Option.map (fun x -> ExactRel(src, x))
-                else
-                    match rawNamePath with
-                    | Abs _ -> None
-                    | Rel path -> Some(Approx path)
+                | Some(Abs _) -> None
+                | Some(Rel path) -> Some(Approx path)
 
             with
             | :? UriFormatException

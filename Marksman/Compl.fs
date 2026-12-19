@@ -448,7 +448,7 @@ module Candidates =
 
         targetDocs |> Seq.collect prepareForDoc
 
-    let findLinkDefCandidates (_folder: Folder) (srcDoc: Doc) (input: string) : seq<MdLinkDef> =
+    let findLinkDefCandidates (srcDoc: Doc) (input: string) : seq<MdLinkDef> =
         let inputLabel = LinkLabel.ofString input
 
         let asMatchingLinkDef =
@@ -463,7 +463,7 @@ module Candidates =
         |> Seq.sortBy Node.range
         |> Seq.map Node.data
 
-    let findTagCandidates (folder: Folder) (_srcDoc: Doc) (input: string) : seq<string * int> =
+    let findTagCandidates (folder: Folder) (input: string) : seq<string * int> =
         let inputLower = input.ToLowerInvariant()
 
         let asMatchingTag =
@@ -541,7 +541,7 @@ module Proposal =
                     detail = Some(relPath doc)
             })
         | Reference input ->
-            Candidates.findLinkDefCandidates folder srcDoc input
+            Candidates.findLinkDefCandidates srcDoc input
             |> Seq.map (fun def ->
                 let label = MdLinkDef.labelContent def
 
@@ -580,7 +580,7 @@ module Proposal =
                             detail = nameUnlessPath doc
                     })
         | Tag input ->
-            Candidates.findTagCandidates folder srcDoc input
+            Candidates.findTagCandidates folder input
             // IDEA: since we have numUsages we could provide sort text that would sort based on usages.
             |> Seq.map (fun (tag, numUsages) -> {
                 label = tag

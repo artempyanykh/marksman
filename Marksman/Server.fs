@@ -905,7 +905,7 @@ type MarksmanServer(client: MarksmanClient) =
             let tokens =
                 monad' {
                     let! _, doc = State.tryFindFolderAndDoc docPath state
-                    let data = Semato.Token.ofIndexEncoded (Doc.index doc)
+                    let data = Semato.Token.ofCstEncoded (Doc.cst doc)
                     { ResultId = None; Data = data }
                 }
 
@@ -920,7 +920,7 @@ type MarksmanServer(client: MarksmanClient) =
             let tokens =
                 monad' {
                     let! _, doc = State.tryFindFolderAndDoc docPath state
-                    let data = Semato.Token.ofIndexEncodedInRange (Doc.index doc) range
+                    let data = Semato.Token.ofCstEncodedInRange (Doc.cst doc) range
                     { ResultId = None; Data = data }
                 }
 

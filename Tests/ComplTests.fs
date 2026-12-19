@@ -9,207 +9,206 @@ open Marksman.Compl
 open Marksman.Doc
 open Marksman.Folder
 open Marksman.Misc
+open Marksman.Text
 
-/// Checks what `PartialElement.inText` finds with the cursor at `<|>`; nothing is `[]`.
-let checkPartialElement (markedText: string) (expected: list<string>) =
+/// Checks the completion site of the element being typed at `<|>`, found by scanning the
+/// text and not from the syntax tree; nothing is `[]`.
+let checkUnfinished (markedText: string) (expected: list<string>) =
     let content, cursor = withCursor markedText
-    let element = PartialElement.inText (Text.mkText content) cursor
-    checkInlineSnapshot string (Option.toList element) expected
+
+    let site =
+        Line.ofPos (Text.mkText content) cursor
+        |> Option.bind (fun line ->
+            PartialElement.linkInLine line cursor
+            |> Option.bind Site.ofUnfinished
+            |> Option.orElseWith (fun () ->
+                PartialElement.tagOpeningInLine line cursor
+                |> Option.bind Site.ofUnfinished))
+
+    let fmt (site: Site) = $"%A{site.slot} {site.range.Display} {site.before}…{site.after}"
+
+    checkInlineSnapshot fmt (Option.toList site) expected
 
 
-module PartialElementWiki =
+module UnfinishedWiki =
     [<Fact>]
-    let empty () = checkPartialElement "<|>" []
-
-    [<Fact>]
-    let emptyEof () = checkPartialElement "[[<|>" [ "WL (0,0)-(1,0): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let emptyEol () = checkPartialElement "[[<|>\n" [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let emptyNonEol () = checkPartialElement "[[<|> " [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let someEof () =
-        checkPartialElement "[[<|>t" [ "WL (0,0)-(1,0): dest=t @ (0,2)-(1,0); heading=∅" ]
+    let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let someEol () =
-        checkPartialElement "[[<|>to\n" [ "WL (0,0)-(0,4): dest=to @ (0,2)-(0,4); heading=∅" ]
+    let emptyEof () = checkUnfinished "[[<|>" [ "WikiDoc \"\" (0,0)-(1,0) [[…]]" ]
 
     [<Fact>]
-    let someWs () =
-        checkPartialElement "[[<|>t " [ "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅" ]
+    let emptyEol () = checkUnfinished "[[<|>\n" [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
 
     [<Fact>]
-    let someAndTextAfter () =
-        checkPartialElement "[[<|>t other" [ "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅" ]
+    let emptyNonEol () = checkUnfinished "[[<|> " [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
+
+    [<Fact>]
+    let someEof () = checkUnfinished "[[<|>t" [ "WikiDoc \"t\" (0,0)-(1,0) [[…]]" ]
+
+    [<Fact>]
+    let someEol () = checkUnfinished "[[<|>to\n" [ "WikiDoc \"to\" (0,0)-(0,4) [[…]]" ]
+
+    [<Fact>]
+    let someWs () = checkUnfinished "[[<|>t " [ "WikiDoc \"t\" (0,0)-(0,3) [[…]]" ]
+
+    [<Fact>]
+    let someAndTextAfter () = checkUnfinished "[[<|>t other" [ "WikiDoc \"t\" (0,0)-(0,3) [[…]]" ]
 
     [<Fact>]
     let emptyHeading () =
-        checkPartialElement "[[#<|>" [ "WL (0,0)-(1,0): dest=∅; heading= @ (0,3)-(1,0)" ]
+        checkUnfinished "[[#<|>" [ "WikiHeading (None, \"\") (0,0)-(1,0) [[…]]" ]
 
     [<Fact>]
     let nonEmptyHeading () =
-        checkPartialElement "[[#<|>hea] " [ "WL (0,0)-(0,7): dest=∅; heading=hea @ (0,3)-(0,6)" ]
+        checkUnfinished "[[#<|>hea] " [ "WikiHeading (None, \"hea\") (0,0)-(0,7) [[…]]" ]
 
     [<Fact>]
     let cursorAfterClosedLink () =
-        checkPartialElement "[[foo]]<|>" []
-        checkPartialElement "[[foo]] bar<|>" []
+        checkUnfinished "[[foo]]<|>" []
+        checkUnfinished "[[foo]] bar<|>" []
 
-module PartialElementReference =
+module UnfinishedReference =
     [<Fact>]
-    let empty () = checkPartialElement "<|>" []
-
-    [<Fact>]
-    let emptyEof () = checkPartialElement "[<|>" [ "RL (0,0)-(1,0): label=∅" ]
+    let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let emptyEol () = checkPartialElement "[<|>\n" [ "RL (0,0)-(0,1): label=∅" ]
+    let emptyEof () = checkUnfinished "[<|>" [ "Reference \"\" (0,0)-(1,0) […]" ]
 
     [<Fact>]
-    let emptyNonEol () = checkPartialElement "[<|> " [ "RL (0,0)-(0,1): label=∅" ]
+    let emptyEol () = checkUnfinished "[<|>\n" [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
-    let someEof () =
-        checkPartialElement "[<|>t" [ "RL (0,0)-(1,0): label=t @ (0,1)-(1,0)" ]
+    let emptyNonEol () = checkUnfinished "[<|> " [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
-    let someEol () =
-        checkPartialElement "[<|>t\n" [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+    let someEof () = checkUnfinished "[<|>t" [ "Reference \"t\" (0,0)-(1,0) […]" ]
 
     [<Fact>]
-    let someWs () =
-        checkPartialElement "[<|>t " [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+    let someEol () = checkUnfinished "[<|>t\n" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let someAndTextAfter () =
-        checkPartialElement "[<|>t other" [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+    let someWs () = checkUnfinished "[<|>t " [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let emptyBrackets () = checkPartialElement "[<|>]" [ "RL (0,0)-(1,0): label=∅" ]
+    let someAndTextAfter () = checkUnfinished "[<|>t other" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let partialReference () = checkPartialElement "[l][<|>" [ "RL (0,3)-(1,0): label=∅" ]
-
-module PartialElementInline =
-    [<Fact>]
-    let empty () = checkPartialElement "<|>" []
+    let emptyBrackets () = checkUnfinished "[<|>]" [ "Reference \"\" (0,0)-(1,0) […]" ]
 
     [<Fact>]
-    let emptyEof () =
-        checkPartialElement "(<|>" [ "IL (0,0)-(1,0): text=∅; path=∅; anchor=∅" ]
+    let partialReference () = checkUnfinished "[l][<|>" [ "Reference \"\" (0,3)-(1,0) […]" ]
+
+module UnfinishedInline =
+    [<Fact>]
+    let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let emptyEol () =
-        checkPartialElement "(<|>\n" [ "IL (0,0)-(0,1): text=∅; path=∅; anchor=∅" ]
+    let emptyEof () = checkUnfinished "(<|>" []
 
     [<Fact>]
-    let emptyLinkEof () =
-        checkPartialElement "](<|>" [ "IL (0,1)-(1,0): text=∅; path=∅; anchor=∅" ]
+    let emptyEol () = checkUnfinished "(<|>\n" []
 
     [<Fact>]
-    let emptyLinkEol () =
-        checkPartialElement "](<|>\n" [ "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅" ]
+    let emptyLinkEof () = checkUnfinished "](<|>" []
 
     [<Fact>]
-    let emptyNonEol () =
-        checkPartialElement "](<|> " [ "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅" ]
+    let emptyLinkEol () = checkUnfinished "](<|>\n" []
 
     [<Fact>]
-    let emptyNonEolFurther () = checkPartialElement "]( <|>" []
+    let emptyNonEol () = checkUnfinished "](<|> " []
 
     [<Fact>]
-    let someEol () =
-        checkPartialElement "](<|>t" [ "IL (0,1)-(1,0): text=∅; path=t @ (0,2)-(1,0); anchor=∅" ]
+    let emptyNonEolFurther () = checkUnfinished "]( <|>" []
 
     [<Fact>]
-    let someWs () =
-        checkPartialElement "](<|>t " [ "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅" ]
+    let someEol () = checkUnfinished "](<|>t" []
 
     [<Fact>]
-    let someAndTextAfter () =
-        checkPartialElement "](<|>t other" [
-            "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅"
-        ]
+    let someWs () = checkUnfinished "](<|>t " []
 
     [<Fact>]
-    let someAndTextBeforeAfter () =
-        checkPartialElement "before](<|>t other" [
-            "IL (0,7)-(0,9): text=∅; path=t @ (0,8)-(0,9); anchor=∅"
-        ]
+    let someAndTextAfter () = checkUnfinished "](<|>t other" []
 
     [<Fact>]
-    let emptyBrackets () =
-        checkPartialElement "](<|>)\n" [ "IL (0,1)-(0,3): text=∅; path=∅; anchor=∅" ]
+    let someAndTextBeforeAfter () = checkUnfinished "before](<|>t other" []
 
     [<Fact>]
-    let bracketsAndOpenParen () =
-        checkPartialElement "[](<|>" [ "IL (0,0)-(1,0): text= @ (0,1)-(0,1); path=∅; anchor=∅" ]
+    let emptyBrackets () = checkUnfinished "](<|>)\n" []
+
+    [<Fact>]
+    let bracketsAndOpenParen () = checkUnfinished "[](<|>" [ "InlinePath \"\" (0,0)-(1,0) [](…)" ]
 
     [<Fact>]
     let bracketsWithTextAndOpenParen () =
-        checkPartialElement "[b](<|>" [ "IL (0,0)-(1,0): text=b @ (0,1)-(0,2); path=∅; anchor=∅" ]
+        checkUnfinished "[b](<|>" [ "InlinePath \"\" (0,0)-(1,0) [b](…)" ]
 
     [<Fact>]
     let bracketsWithSpacedTextAndOpenParen () =
-        checkPartialElement "[a b](c<|>" [
-            "IL (0,0)-(1,0): text=a b @ (0,1)-(0,4); path=c @ (0,6)-(1,0); anchor=∅"
-        ]
+        checkUnfinished "[a b](c<|>" [ "InlinePath \"c\" (0,0)-(1,0) [a b](…)" ]
 
     [<Fact>]
     let anchor1 () =
-        let expected = [
-            "IL (0,1)-(0,4): text=∅; path=t @ (0,2)-(0,3); anchor= @ (0,4)-(0,4)"
-        ]
-
-        checkPartialElement "](<|>t# other" expected
-        checkPartialElement "](t<|># other" expected
-        checkPartialElement "](t#<|> other" expected
+        checkUnfinished "](<|>t# other" []
+        checkUnfinished "](t<|># other" []
+        checkUnfinished "](t#<|> other" [ "Tag \"\" (0,4)-(0,4) …" ]
 
     [<Fact>]
     let anchor2 () =
-        checkPartialElement "](#<|>a other" [
-            "IL (0,1)-(0,4): text=∅; path=∅; anchor=a @ (0,3)-(0,4)"
-        ]
+        checkUnfinished "](#<|>a other" [ "Tag \"\" (0,3)-(0,3) …" ]
 
-        checkPartialElement "](#a <|>other" []
+        checkUnfinished "](#a <|>other" []
 
     [<Fact>]
-    let anchor3 () = checkPartialElement "(#a <|>)" []
+    let anchor3 () = checkUnfinished "(#a <|>)" []
 
     [<Fact>]
-    let anchor4 () =
-        checkPartialElement "](#a<|>)" [ "IL (0,1)-(1,0): text=∅; path=∅; anchor=a @ (0,3)-(0,4)" ]
+    let anchor4 () = checkUnfinished "](#a<|>)" []
 
     [<Fact>]
-    let anchor5 () =
-        checkPartialElement "](doc.md#<|>" [
-            "IL (0,1)-(1,0): text=∅; path=doc.md @ (0,2)-(0,8); anchor= @ (0,9)-(1,0)"
-        ]
+    let anchor5 () = checkUnfinished "](doc.md#<|>" [ "Tag \"\" (0,9)-(0,9) …" ]
 
     [<Fact>]
-    let anchor6 () =
-        checkPartialElement "(#<|> " [ "IL (0,0)-(0,2): text=∅; path=∅; anchor= @ (0,2)-(0,2)" ]
-
-module PartialElementTag =
-    [<Fact>]
-    let opening1 () = checkPartialElement "#<|>" [ "T (0,1)-(0,1): name=∅" ]
+    let anchor6 () = checkUnfinished "(#<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
 
     [<Fact>]
-    let opening2 () = checkPartialElement "#<|> " [ "T (0,1)-(0,1): name=∅" ]
+    let withText_path () = checkUnfinished "[a](t<|>" [ "InlinePath \"t\" (0,0)-(1,0) [a](…)" ]
 
     [<Fact>]
-    let opening3 () = checkPartialElement "##<|> " [ "T (0,2)-(0,2): name=∅" ]
+    let withText_pathBeforeWhitespace () =
+        checkUnfinished "[a](t<|> b" [ "InlinePath \"t\" (0,0)-(0,5) [a](…)" ]
+
+    [<Fact>]
+    let withText_pathBeforeClosingParen () =
+        checkUnfinished "x [a](t<|>) [b" [ "InlinePath \"t\" (0,2)-(0,8) [a](…)" ]
+
+    [<Fact>]
+    let withText_anchor () =
+        checkUnfinished "[a](#h<|>" [ "InlineAnchor (None, \"h\") (0,0)-(1,0) [a](#…)" ]
+
+    [<Fact>]
+    let withText_pathAndAnchor () =
+        checkUnfinished "[a](p.md#h<|>" [ "InlineAnchor (Some \"p.md\", \"h\") (0,0)-(1,0) [a](…)" ]
+
+    [<Fact>]
+    let withText_whitespaceBeforeCursor () = checkUnfinished "[a](p q<|>" []
+
+module UnfinishedTag =
+    [<Fact>]
+    let opening1 () = checkUnfinished "#<|>" [ "Tag \"\" (0,1)-(0,1) …" ]
+
+    [<Fact>]
+    let opening2 () = checkUnfinished "#<|> " [ "Tag \"\" (0,1)-(0,1) …" ]
+
+    [<Fact>]
+    let opening3 () = checkUnfinished "##<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
 
     [<Fact>]
     let opening4 () =
         // This one is arguably where we may want to NOT suggest any completion.
         // IOW we may require that a hash sign is preceded with a punctuation or
         // a whitespace char.
-        checkPartialElement "hello#<|> " [ "T (0,6)-(0,6): name=∅" ]
+        checkUnfinished "hello#<|> " [ "Tag \"\" (0,6)-(0,6) …" ]
 
 
 module Candidates =

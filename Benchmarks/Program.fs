@@ -11,7 +11,6 @@ open Marksman.Names
 open Marksman.Paths
 open Marksman.Cst
 open Marksman.Doc
-open Marksman.Index
 open Marksman.Refs
 open Marksman.Folder
 

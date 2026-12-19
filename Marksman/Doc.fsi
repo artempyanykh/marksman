@@ -9,7 +9,6 @@ open Marksman.Structure
 open Marksman.Paths
 open Marksman.Text
 open Marksman.Cst
-open Marksman.Index
 open Marksman.Syms
 
 [<Sealed>]
@@ -18,7 +17,6 @@ type Doc =
     member RootPath: RootPath
     member RelPath: RelPath
     member Structure: Structure
-    member Index: Index
 
     interface System.IComparable
     interface System.IComparable<Doc>
@@ -38,7 +36,6 @@ module Doc =
     val title: Doc -> option<Node<Heading>>
     val name: Doc -> string
     val slug: Doc -> Slug
-    val index: Doc -> Index
 
     val tryLoad: ParserSettings -> FolderId -> path: LocalPath -> option<Doc>
     val mk: ParserSettings -> DocId -> version: option<int> -> Text -> Doc

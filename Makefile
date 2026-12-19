@@ -76,7 +76,7 @@ setup:
 
 .PHONY: check
 check: setup
-	dotnet fantomas --check Marksman
+	dotnet fantomas --check Marksman Tests Benchmarks E2ETests
 
 .PHONY: build
 build:

@@ -54,6 +54,26 @@ let withCursor (markedText: string) : string * Position =
     let line = content.AsSpan(0, offset).Count('\n')
     content, Position.Mk(line, offset - lineStart)
 
+/// The position of the `<|>` cursor marker inside `markedSnippet`, a piece of the document's text
+/// that occurs in it exactly once. For fixtures shared by several tests.
+let cursorIn (doc: Doc) (markedSnippet: string) : Position =
+    let snippet, cursorInSnippet = withCursor markedSnippet
+    let content = (Doc.text doc).content.ReplaceLineEndings("\n")
+    let offset = content.IndexOf(snippet)
+
+    if offset < 0 || content.IndexOf(snippet, offset + 1) >= 0 then
+        failwith $"Expected exactly one occurrence of the snippet in the document: {snippet}"
+
+    let _, snippetStart = withCursor (content.Insert(offset, "<|>"))
+
+    if cursorInSnippet.Line = 0u then
+        Position.Mk(
+            int snippetStart.Line,
+            int snippetStart.Character + int cursorInSnippet.Character
+        )
+    else
+        Position.Mk(int snippetStart.Line + int cursorInSnippet.Line, int cursorInSnippet.Character)
+
 let applyDocumentAction (doc: Doc) (action: DocumentAction) : string =
     let before, after = (Doc.text doc).Cutout(action.edit)
 

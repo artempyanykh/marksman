@@ -6,7 +6,6 @@ open Marksman.Misc
 open Marksman.Names
 open Marksman.Cst
 open Marksman.Doc
-open Marksman.Index
 open Marksman.Folder
 open Marksman.Workspace
 
@@ -125,13 +124,17 @@ let docSymbols
         |> Array.ofSeq
         |> U2.C2
     else
+        let elements = Doc.cst doc |> Cst.elements
+
         let allHeadings =
-            Doc.index >> Index.headings <| doc
+            elements
+            |> Seq.choose Element.asHeading
             |> Seq.map (headingToSymbolInfo (Doc.id doc))
             |> Array.ofSeq
 
         let allTags =
-            Doc.index >> Index.tags <| doc
+            elements
+            |> Seq.choose Element.asTag
             |> Seq.map (tagToSymbolInfo (Doc.id doc))
             |> Array.ofSeq
 
@@ -141,15 +144,17 @@ let workspaceSymbols (query: string) (ws: Workspace) : array<SymbolInformation> 
     seq {
         for folder in Workspace.folders ws do
             for doc in Folder.docs folder do
+                let elements = Doc.cst doc |> Cst.elements
+
                 let matchingHeadingSymbols =
-                    Doc.index doc
-                    |> Index.headings
+                    elements
+                    |> Seq.choose Element.asHeading
                     |> Seq.filter (headingToSymbolName >> query.IsSubSequenceOf)
                     |> Seq.map (headingToSymbolInfo (Doc.id doc))
 
                 let matchingTagSymbols =
-                    Doc.index doc
-                    |> Index.tags
+                    elements
+                    |> Seq.choose Element.asTag
                     |> Seq.filter (tagToSymbolName >> query.IsSubSequenceOf)
                     |> Seq.map (tagToSymbolInfo (Doc.id doc))
 

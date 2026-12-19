@@ -12,7 +12,6 @@ open Marksman.Refs
 open Marksman.Text
 open Marksman.Cst
 open Marksman.Doc
-open Marksman.Index
 open Marksman.Config
 open Marksman.Folder
 
@@ -767,11 +766,11 @@ let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
     let link () = Doc.cst doc |> Cst.linkAtPos pos |> Option.map E
 
     let tag () =
-        Doc.index doc
-        |> Index.tags
+        Doc.cst doc
+        |> Cst.elements
+        |> Seq.choose Element.asTag
         // Inclusive because we want to cover cases when the cursor is right after the tag's end
-        |> Array.tryFind (fun { data = { name = name } } ->
-            (Node.range name).ContainsInclusive(pos))
+        |> Seq.tryFind (fun { data = { name = name } } -> (Node.range name).ContainsInclusive(pos))
         |> Option.map (T >> E)
 
     let partialElement () = PartialElement.inText (Doc.text doc) pos |> Option.map PE

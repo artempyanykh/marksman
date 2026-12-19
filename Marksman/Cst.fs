@@ -344,6 +344,11 @@ module Element =
         | MLD def -> Some def
         | _ -> None
 
+    let asTag =
+        function
+        | T tag -> Some tag
+        | _ -> None
+
     let isDecl =
         function
         | WL _

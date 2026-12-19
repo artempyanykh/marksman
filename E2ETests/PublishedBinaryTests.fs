@@ -261,6 +261,23 @@ let rename_headingUpdatesLinks () =
     }
 
 [<PublishedBinaryFact>]
+let didDeleteFiles_severalFilesAtOnce () =
+    task {
+        let! session, _ = startSession ()
+        use _ = session
+
+        do!
+            session.Notify(
+                "workspace/didDeleteFiles",
+                {| files = [| note "guide.md"; note "glossary.md" |] |}
+            )
+
+        let! symbols = session.Request("workspace/symbol", {| query = "" |})
+
+        Assert.Equal<string>([ "index.md" ], fileNames (symbols.SelectTokens("..uri")))
+    }
+
+[<PublishedBinaryFact>]
 let shutdown_exitsCleanly () =
     task {
         let! session, _ = startSession ()

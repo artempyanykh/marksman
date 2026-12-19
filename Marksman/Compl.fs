@@ -712,9 +712,13 @@ module Candidates =
         let inputSlug = Slug.ofString headingPart
 
         let matchingHeadings destDoc =
-            Doc.index >> Index.headings <| destDoc
-            // We are not interested in completing titles as headings
-            |> Seq.filter (fun { data = h } -> Heading.isTitle h |> not)
+            seq {
+                for sym, els in Structure.Structure.symbolsWithConcrete (Doc.structure destDoc) do
+                    match sym with
+                    // We are not interested in completing titles as headings
+                    | Syms.Sym.Def(Syms.Header _) -> yield! els |> Seq.choose Element.asHeading
+                    | _ -> ()
+            }
             |> Seq.map (fun { data = h } -> Heading.name h)
             |> Seq.filter (fun h -> Slug.isSubSequence inputSlug (Slug.ofString h))
             // There may be several headings with the same name.

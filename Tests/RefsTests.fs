@@ -82,9 +82,16 @@ module InternNameTests =
 
         Assert.Equal(None, actual)
 
-let requireElementAtPos doc line col =
-    Cst.elementAtPos (Position.Mk(line, col)) (Doc.cst doc)
-    |> Option.defaultWith (fun _ -> failwith $"No element found at ({line}, {col})")
+/// The element of the document that is written as `text`. There has to be exactly one.
+let requireElement (doc: Doc) (text: string) : Element =
+    let written =
+        Doc.cst doc
+        |> Cst.elements
+        |> Array.filter (fun el -> Element.text el = text)
+
+    match written with
+    | [| el |] -> el
+    | _ -> failwith $"Expected exactly one element written as: {text}"
 
 let formatRefs (refs: seq<Doc * Element>) =
     refs
@@ -272,9 +279,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToTag_atTag () =
-        let def =
-            Cst.elementAtPos (Position.Mk(21, 1)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let def = requireElement doc2 "#tag1"
 
         let refs = Dest.findElementRefs false folder doc2 def |> formatRefs
 
@@ -282,9 +287,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToTag_atTag_withDecl () =
-        let def =
-            Cst.elementAtPos (Position.Mk(21, 1)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let def = requireElement doc2 "#tag1"
 
         let refs = Dest.findElementRefs true folder doc2 def |> formatRefs
 
@@ -295,9 +298,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToLinkDef_atDef () =
-        let def =
-            Cst.elementAtPos (Position.Mk(17, 3)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let def = requireElement doc2 "[d2-link-1]: some-url"
 
         let refs = Dest.findElementRefs false folder doc2 def |> formatRefs
 
@@ -308,9 +309,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToLinkDef_atDef_withDecl () =
-        let def =
-            Cst.elementAtPos (Position.Mk(17, 3)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let def = requireElement doc2 "[d2-link-1]: some-url"
 
         let refs = Dest.findElementRefs true folder doc2 def |> formatRefs
 
@@ -322,9 +321,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToLinkDef_atLink () =
-        let def =
-            Cst.elementAtPos (Position.Mk(8, 4)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let def = requireElement doc2 "[d2-LINK-1]"
 
         let refs = Dest.findElementRefs false folder doc2 def |> formatRefs
 
@@ -335,9 +332,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToLinkDef_atLink_withDecl () =
-        let def =
-            Cst.elementAtPos (Position.Mk(8, 4)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let def = requireElement doc2 "[d2-LINK-1]"
 
         let refs = Dest.findElementRefs true folder doc2 def |> formatRefs
 
@@ -349,9 +344,7 @@ module BasicRefsTests =
 
     [<Fact(Skip = "Footnote parsing not implemented")>]
     let refToFootnote_atLink () =
-        let fnLink =
-            Cst.elementAtPos (Position.Mk(15, 2)) (Doc.cst doc2)
-            |> Option.defaultWith (fun _ -> failwith "No def")
+        let fnLink = requireElement doc2 "[^fn1]"
 
         let refs = Dest.findElementRefs true folder doc2 fnLink |> formatRefs
 
@@ -362,9 +355,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToDoc_atTitle () =
-        let title =
-            Cst.elementAtPos (Position.Mk(0, 2)) (Doc.cst doc1)
-            |> Option.defaultWith (fun _ -> failwith "No title")
+        let title = requireElement doc1 "# Doc 1"
 
         let refs = Dest.findElementRefs false folder doc1 title |> formatRefs
 
@@ -376,9 +367,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToDoc_atTitle_withDecl () =
-        let title =
-            Cst.elementAtPos (Position.Mk(0, 2)) (Doc.cst doc1)
-            |> Option.defaultWith (fun _ -> failwith "No title")
+        let title = requireElement doc1 "# Doc 1"
 
         let refs = Dest.findElementRefs true folder doc1 title |> formatRefs
 
@@ -391,9 +380,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToDoc_atLink () =
-        let wl =
-            Cst.elementAtPos (Position.Mk(4, 4)) (Doc.cst doc1)
-            |> Option.defaultWith (fun _ -> failwith "No title")
+        let wl = requireElement doc1 "[[doc-2#d2-h22]]"
 
         let refs = Dest.findElementRefs false folder doc1 wl |> formatRefs
 
@@ -404,9 +391,7 @@ module BasicRefsTests =
 
     [<Fact>]
     let refToDoc_atLink_withDecl () =
-        let wl =
-            Cst.elementAtPos (Position.Mk(4, 4)) (Doc.cst doc1)
-            |> Option.defaultWith (fun _ -> failwith "No title")
+        let wl = requireElement doc1 "[[doc-2#d2-h22]]"
 
         let refs = Dest.findElementRefs true folder doc1 wl |> formatRefs
 
@@ -446,7 +431,7 @@ module LinkKindRefsTests =
 
     [<Fact>]
     let atWiki_VariousFilenames () =
-        let link = requireElementAtPos doc1 1 2
+        let link = requireElement doc1 "[[file2]]"
         let refs = Dest.findElementRefs false folder doc1 link |> formatRefs
 
         checkInlineSnapshot (fun x -> x.ToString()) refs [
@@ -460,7 +445,7 @@ module LinkKindRefsTests =
 
     [<Fact>]
     let atWiki_Filenames_Subfolder () =
-        let link = requireElementAtPos doc2 2 3
+        let link = requireElement doc2 "[[doc-3-title]]"
         let refs = Dest.findElementRefs false folder doc2 link |> formatRefs
 
         checkInlineSnapshot (fun x -> x.ToString()) refs [
@@ -528,51 +513,51 @@ module EncodingTests =
             let tag = node.text
             $"{Doc.name doc} / {tag}"
 
-    let resolveAtPos doc line col =
-        let el = requireElementAtPos doc line col
+    let resolve doc linkText =
+        let el = requireElement doc linkText
         Dest.tryResolveElement folder doc el |> Seq.map simplifyDest
 
     [<Fact>]
     let headingNotEncoding () =
-        let refs = resolveAtPos doc1 6 5
+        let refs = resolve doc1 "[[#Heading 1]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 1 / ## Heading 1" ]
 
     [<Fact>]
     let headingUrlEncoded () =
-        let refs = resolveAtPos doc1 7 5
+        let refs = resolve doc1 "[[#Heading%201]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 1 / ## Heading 1" ]
 
     [<Fact>]
     let docNotEncoded () =
-        let refs = resolveAtPos doc1 8 5
+        let refs = resolve doc1 "[[Doc 2]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 2 / # Doc 2" ]
 
     [<Fact>]
     let docUrlEncoded () =
-        let refs = resolveAtPos doc1 9 5
+        let refs = resolve doc1 "[[Doc%202]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 2 / # Doc 2" ]
 
     [<Fact>]
     let docHeadingMixedEncoding () =
-        let refs = resolveAtPos doc1 10 5
+        let refs = resolve doc1 "[[Doc 2#Heading %231]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 2 / ## Heading #1" ]
 
     [<Fact>]
     let inlineDocUrlEncoding () =
-        let refs = resolveAtPos doc1 11 5
+        let refs = resolve doc1 "[](Doc%202)"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 2 / # Doc 2" ]
 
     [<Fact>]
     let inlineDocHeadingMixedEncoding () =
-        let refs = resolveAtPos doc1 12 5
+        let refs = resolve doc1 "[](Doc%202#heading-1)"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "Doc 2 / ## Heading #1" ]
 
     [<Fact>]
     let docFileNameWithDots () =
-        let refs = resolveAtPos doc1 13 5
+        let refs = resolve doc1 "[[doc.3.with.dots.md]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "doc.3.with.dots" ]
 
-        let refs = resolveAtPos doc1 14 5
+        let refs = resolve doc1 "[[doc.3.with.dots]]"
         checkInlineSnapshot (fun x -> x.ToString()) refs [ "doc.3.with.dots" ]
 
 // Cases where title_from_heading = false
@@ -599,7 +584,7 @@ module TitleLess =
         let _, d2, folder =
             mkFolder { baseConfig with coreTitleFromHeading = Some false }
 
-        let el = requireElementAtPos d2 0 2
+        let el = requireElement d2 "[[Doc1]]"
         Assert.Empty(Dest.tryResolveElement folder d2 el)
 
         // In title-full mode headings *are* referenceable cross-doc
@@ -613,5 +598,5 @@ module RegressionTests =
     let rootLink_issue275 () =
         let doc = FakeDoc.Mk(path = "doc.md", contentLines = [| "[](/)" |])
         let folder = FakeFolder.Mk([ doc ])
-        let el = requireElementAtPos doc 0 4
+        let el = requireElement doc "[](/)"
         Assert.Empty(Dest.tryResolveElement folder doc el)

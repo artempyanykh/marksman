@@ -59,10 +59,13 @@ module PartialElement =
                 | _ when Line.endsAt pos line -> Line.endCursor line
                 | _ -> None
 
-            let findOpen =
-                Cursor.tryFindCharMatching Cursor.backward (fun c -> c = '[' || c = '(')
+            // A closing bracket between an opening one and the cursor means the cursor is past
+            // an element that's already complete.
+            let! precedingPunct =
+                startCursor
+                |> Cursor.tryFindCharMatching Cursor.backward (fun c -> "[(])".Contains(c))
+                |> Option.filter (fun cursor -> "[(".Contains(Cursor.char cursor))
 
-            let! precedingPunct = findOpen startCursor
             let lineRange = Line.range line
 
             match Cursor.backwardChar precedingPunct, Cursor.char precedingPunct with

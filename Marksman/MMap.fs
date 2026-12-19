@@ -43,25 +43,7 @@ type MMap<'K, 'V> when 'K: comparison and 'V: comparison =
         |> Map.ofSeq
         |> MMap
 
-    member this.Find(k: 'K) = Map.find k this.Inner
-
     member this.ContainsKey(k) = Map.containsKey k this.Inner
-
-    member this.AddEmpty(k) = Map.add k Set.empty this.Inner |> MMap
-
-    member this.FoldSet(f, state) = Map.fold f state this.Inner
-
-    member this.Fold(f, state) =
-        let f acc k vs = Set.fold (flip f k) acc vs
-        Map.fold f state this.Inner
-
-    member this.MapKeys(f) =
-        let m =
-            Map.fold (fun acc k vs -> Map.add (f k) vs acc) Map.empty this.Inner
-
-        MMap m
-
-    member this.Iter(f) = this.Inner |> Map.iter (f >> Set.iter)
 
     member this.ToSeq =
         seq {
@@ -117,27 +99,13 @@ module MMap =
 
     let removeKey k (mm: MMap<'K, 'V>) = mm.RemoveKey(k)
 
-    let isEmpty (mm: MMap<'K, 'V>) = mm.IsEmpty
-
     let empty = MMap(Map.empty)
 
     let ofSeq seq = MMap.OfSeq(seq)
 
     let tryFind k (mm: MMap<'K, 'V>) = mm.TryFind(k)
 
-    let find k (mm: MMap<'K, 'V>) = mm.Find(k)
-
     let containsKey k (mm: MMap<'K, 'V>) = mm.ContainsKey(k)
-
-    let addEmpty k (mm: MMap<'K, 'V>) = mm.AddEmpty(k)
-
-    let foldSet f state (mm: MMap<'K, 'V>) = mm.FoldSet(f, state)
-
-    let fold f state (mm: MMap<'K, 'V>) = mm.Fold(f, state)
-
-    let mapKeys f (mm: MMap<'K, 'V>) = mm.MapKeys(f)
-
-    let iter f (mm: MMap<'K, 'V>) = mm.Iter(f)
 
     let toSeq (mm: MMap<'K, 'V>) = mm.ToSeq
 

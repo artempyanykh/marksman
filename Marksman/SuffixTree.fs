@@ -91,8 +91,6 @@ type SuffixTree<'K, 'V> when 'V: comparison = private {
     override this.GetHashCode() = this.tree.GetHashCode()
 
 module SuffixTree =
-    let empty splitFn = { splitFn = splitFn; tree = Impl.empty }
-
     let ofSeq splitFn (data: seq<'K * 'V>) =
         let tree = Seq.map (fun (k, v) -> splitFn k, v) data |> Impl.ofSeq
         { splitFn = splitFn; tree = tree }

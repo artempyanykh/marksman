@@ -504,6 +504,14 @@ module Candidates =
             "(1,0)-(2,0): [](/doc3.md) / [](/doc3.md)"
         ]
 
+    [<Fact>]
+    let noInlineCompletionWithoutLinkText () =
+        let doc1 =
+            FakeDoc.Mk(path = "doc1.md", contentLines = [| "# Doc 1"; "see (/doc" |])
+
+        let doc2 = FakeDoc.Mk(path = "doc2.md", contentLines = [| "# Doc 2" |])
+        checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "see (/doc<|>" []
+
     module InsideFinishedLinks =
         let doc1 =
             FakeDoc.Mk(

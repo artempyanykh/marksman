@@ -26,9 +26,8 @@ type PartialElement =
         anchor: option<UrlEncodedNode> *
         range: Range
     | ReferenceLink of label: option<TextNode> * range: Range
-    // TODO: consider moving tag opening out of PartialElement due to
-    // complications in findCompletableAtPos
-    | TagOpening of cursorPos: Position
+    /// The name is absent right after the opening '#'
+    | Tag of name: option<TextNode> * range: Range
 
     override this.ToString() =
         match this with
@@ -38,7 +37,7 @@ type PartialElement =
             $"IL {range.Display}: text={Node.fmtOptText text}; path={Node.fmtOptUrl path}; anchor={Node.fmtOptUrl anchor}"
         | PartialElement.ReferenceLink(label, range) ->
             $"RL {range.Display}: label={Node.fmtOptText label}"
-        | TagOpening pos -> $"TO: cursorPos={pos.Display}"
+        | PartialElement.Tag(name, range) -> $"T {range.Display}: name={Node.fmtOptText name}"
 
 module PartialElement =
     open FSharpPlus.Operators
@@ -47,8 +46,8 @@ module PartialElement =
         function
         | PartialElement.WikiLink(_, _, range)
         | PartialElement.InlineLink(_, _, _, range)
-        | PartialElement.ReferenceLink(_, range) -> range
-        | PartialElement.TagOpening cursorPos -> { Start = cursorPos; End = cursorPos } // empty range
+        | PartialElement.ReferenceLink(_, range)
+        | PartialElement.Tag(_, range) -> range
 
     let linkInLine (line: Line) (pos: Position) : option<PartialElement> =
         monad' {
@@ -245,7 +244,7 @@ module PartialElement =
             |> Option.map Cursor.char
 
         match potentialHash with
-        | Some '#' -> Some(PartialElement.TagOpening pos)
+        | Some '#' -> Some(PartialElement.Tag(None, Range.Mk(pos, pos)))
         | _ -> None
 
     let inLine (line: Line) (pos: Position) : option<PartialElement> =
@@ -334,7 +333,7 @@ module Prompt =
                 Some(Reference(Node.textOpt label String.Empty))
             // Tags
             | E(T { data = { name = name } }) -> Some(Tag name.text)
-            | PE(PartialElement.TagOpening _) -> Some(Tag String.Empty)
+            | PE(PartialElement.Tag(name, _)) -> Some(Tag(Node.textOpt name String.Empty))
 
 module CompletionHelpers =
     let wikiTargetLink (config: Config) (doc: Doc) : WikiDest =
@@ -665,7 +664,7 @@ module Completions =
         let range =
             match compl with
             | E(T { data = { name = name } }) -> Some(Node.range name)
-            | PE(PartialElement.TagOpening _ as peTag) -> Some(PartialElement.range peTag)
+            | PE(PartialElement.Tag(_, range)) -> Some range
             | _ -> None
 
         match range with
@@ -783,7 +782,7 @@ let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
     | Some _ as link -> link
     | _ ->
         match partialElement () with
-        | Some(PE(PartialElement.TagOpening _)) as tagOpening -> tag () |> Option.orElse tagOpening
+        | Some(PE(PartialElement.Tag _)) as tagOpening -> tag () |> Option.orElse tagOpening
         | Some _ as partialElement -> partialElement
         | None -> tag ()
 

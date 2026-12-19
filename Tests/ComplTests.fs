@@ -196,20 +196,20 @@ module PartialElementInline =
 
 module PartialElementTag =
     [<Fact>]
-    let opening1 () = checkPartialElement "#<|>" [ "TO: cursorPos=(0,1)" ]
+    let opening1 () = checkPartialElement "#<|>" [ "T (0,1)-(0,1): name=∅" ]
 
     [<Fact>]
-    let opening2 () = checkPartialElement "#<|> " [ "TO: cursorPos=(0,1)" ]
+    let opening2 () = checkPartialElement "#<|> " [ "T (0,1)-(0,1): name=∅" ]
 
     [<Fact>]
-    let opening3 () = checkPartialElement "##<|> " [ "TO: cursorPos=(0,2)" ]
+    let opening3 () = checkPartialElement "##<|> " [ "T (0,2)-(0,2): name=∅" ]
 
     [<Fact>]
     let opening4 () =
         // This one is arguably where we may want to NOT suggest any completion.
         // IOW we may require that a hash sign is preceded with a punctuation or
         // a whitespace char.
-        checkPartialElement "hello#<|> " [ "TO: cursorPos=(0,6)" ]
+        checkPartialElement "hello#<|> " [ "T (0,6)-(0,6): name=∅" ]
 
 
 module Candidates =

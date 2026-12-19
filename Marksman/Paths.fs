@@ -307,7 +307,13 @@ module RootPath =
         | Abs enclosed ->
             let (AbsPath enclosing) = AbsPath.resolve enclosing
             let (AbsPath enclosed) = AbsPath.resolve enclosed
+            let isSeparator c = c = '/' || c = '\\'
+
+            // A shared prefix isn't enough: `/w/notes` doesn't contain `/w/notes-archive/a.md`.
             enclosed.StartsWith(enclosing)
+            && (enclosed.Length = enclosing.Length
+                || isSeparator enclosing[enclosing.Length - 1]
+                || isSeparator enclosed[enclosing.Length])
 
     let filename (RootPath p) = AbsPath.filename p
     let filenameStem (RootPath p) = AbsPath.filenameStem p

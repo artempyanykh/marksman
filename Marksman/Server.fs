@@ -364,19 +364,18 @@ let queueStatusUpdate (manager: StatusManager) (_: Option<State>) (newState: Sta
 
 type Hook = { name: string; fn: Option<State> -> State -> unit }
 
-type Mutation<'R> = { output: 'R; state: option<State>; hooks: list<Hook> }
+type Mutation = { state: option<State>; hooks: list<Hook> }
 
 module Mutation =
-    let empty: Mutation<unit> = { output = (); state = None; hooks = [] }
-    let output<'R> (output: 'R) : Mutation<'R> = { output = output; state = None; hooks = [] }
-    let state (state: State) : Mutation<unit> = { output = (); state = Some state; hooks = [] }
+    let empty: Mutation = { state = None; hooks = [] }
+    let state (state: State) : Mutation = { state = Some state; hooks = [] }
 
-    let stateOpt (stateOpt: option<State>) : Mutation<unit> =
+    let stateOpt (stateOpt: option<State>) : Mutation =
         match stateOpt with
-        | Some state -> { output = (); state = Some state; hooks = [] }
+        | Some state -> { state = Some state; hooks = [] }
         | None -> empty
 
-    let hooks (hooks: list<Hook>) : Mutation<unit> = { output = (); state = None; hooks = hooks }
+    let hooks (hooks: list<Hook>) : Mutation = { state = None; hooks = hooks }
 
 type StateMessage =
     | ReadState of AsyncReplyChannel<State>
@@ -462,11 +461,11 @@ type StateManager(initState: State) =
             return f state
         }
 
-    member this.AccessExclusively<'R>(f: State -> Mutation<'R>) : Async<'R> =
-        let mkMsg (chan: AsyncReplyChannel<'R>) =
+    member this.AccessExclusively(f: State -> Mutation) : Async<unit> =
+        let mkMsg (chan: AsyncReplyChannel<unit>) =
             let mutator state =
                 let mutation = f state
-                chan.Reply(mutation.output)
+                chan.Reply()
                 mutation.state, mutation.hooks
 
             MutateState mutator
@@ -493,7 +492,7 @@ type MarksmanServer(client: MarksmanClient) =
         let sm = requireStateManager ()
         sm.AccessToRead f
 
-    let withStateExclusive (f: State -> Mutation<'R>) =
+    let withStateExclusive (f: State -> Mutation) =
         let sm = requireStateManager ()
         sm.AccessExclusively f
 

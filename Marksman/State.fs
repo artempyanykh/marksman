@@ -122,8 +122,6 @@ module State =
 
     let client s = s.client
 
-    let clientCaps s = s.client.caps
-
     let workspace s = s.workspace
 
     let userConfigOrDefault s =
@@ -133,10 +131,6 @@ module State =
 
     let tryFindFolderEnclosing (uri: UriWith<AbsPath>) (state: State) : option<Folder> =
         Workspace.tryFindFolderEnclosing uri.data state.workspace
-
-    let findFolderEnclosing (uri: UriWith<AbsPath>) (state: State) : Folder =
-        tryFindFolderEnclosing uri state
-        |> Option.defaultWith (fun _ -> failwith $"Expected folder not found: {uri}")
 
     let tryFindFolderAndDoc (uri: UriWith<AbsPath>) (state: State) : option<Folder * Doc> =
         tryFindFolderEnclosing uri state

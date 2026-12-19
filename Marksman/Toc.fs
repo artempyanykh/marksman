@@ -15,9 +15,6 @@ let StartMarker = """<!--toc:start-->"""
 [<Literal>]
 let EndMarker = """<!--toc:end-->"""
 
-[<Literal>]
-let EmptyLine = ""
-
 type Title = string
 type EntryLevel = int
 

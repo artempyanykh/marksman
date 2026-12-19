@@ -25,8 +25,6 @@ type String with
 
     member this.Lines() : array<string> = this.Split(lineEndings, StringSplitOptions.None)
 
-    member this.EndsWithNewline() : bool = Array.exists<string> this.EndsWith lineEndings
-
     member this.IsSubSequenceOf(other: string) : bool =
         let rec isMatching thisIdx otherIdx =
             if thisIdx >= this.Length then
@@ -105,11 +103,6 @@ type String with
         // url-encoded strings coming straight from document's source.
         let encodedParts = parts |> Seq.map (fun s -> s.UrlDecode().UrlEncode())
         "/" + String.Join('/', encodedParts)
-
-    member this.AsUnixAbsPath() : string =
-        let parts = this.TrimStart('/').Split([| '\\'; '/' |])
-        let joined = String.Join('/', parts)
-        if joined.StartsWith('/') then joined else "/" + joined
 
     member this.AbsPathUrlEncodedToRelPath() : string = this.TrimStart('/').UrlDecode()
 
@@ -223,8 +216,6 @@ type Position with
         Line = uint32 line
         Character = uint32 char
     }
-
-    static member MkLine(line: int) : Position = Position.Mk(line, 0)
 
     /// `(line,char)`; the format of positions in logs, errors and test snapshots.
     member this.Display: string = $"({this.Line},{this.Character})"

@@ -27,8 +27,6 @@ open Marksman.State
 open Newtonsoft.Json.Linq
 
 module ServerUtil =
-    let logger = LogProvider.getLoggerByName "ServerUtil"
-
     let extractWorkspaceFolders (par: InitializeParams) : Map<string, FolderId> =
         match par.WorkspaceFolders with
         | Some folders ->

@@ -92,14 +92,6 @@ let checkDoc (folder: Folder) (doc: Doc) : list<Entry> =
     }
     |> List.ofSeq
 
-let destToHuman (ref: Dest) : string =
-    match ref with
-    | Dest.Doc { doc = doc } -> $"document {Doc.name doc}"
-    | Dest.Heading(docLink, { data = heading }) ->
-        $"heading {Heading.name heading} in the document {Doc.name (DocLink.doc docLink)}"
-    | Dest.LinkDef(_, { data = ld }) -> $"link definition {MdLinkDef.name ld}"
-    | Dest.Tag(doc, { data = tag }) -> $"tag {tag.name} in the document {Doc.name doc}"
-
 let docToHuman (name: string) : string = $"document '{name}'"
 
 let refToHuman (ref: Syms.Ref) : string =

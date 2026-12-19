@@ -37,12 +37,6 @@ let groupByFirst pairs =
     Seq.groupBy fst pairs
     |> Seq.map (fun (key, value) -> key, Set.ofSeq (Seq.map snd value) |> Set.toSeq)
 
-let groupByFirst2 (triples: seq<'A * 'B * 'C>) : seq<'A * seq<'B * 'C>> =
-    let grouped = Seq.groupBy (fun (k, _, _) -> k) triples
-    let takeUnique23 triples = triples |> Seq.map (fun (_, b, c) -> b, c) |> Seq.distinct
-
-    grouped |> Seq.map (fun (k, v) -> k, takeUnique23 v)
-
 let mkWorkspaceEdit
     (supportsDocumentEdit: bool)
     (docEdits: array<TextDocumentEdit>)

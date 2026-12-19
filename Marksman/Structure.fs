@@ -19,7 +19,6 @@ type Structure = private {
     member this.Symbols = this.sym
 
 module Structure =
-    let abstractElements { ast = ast } = ast.elements
     let concreteElements { cst = cst } = cst.elements
     let symbols { sym = sym } = sym
 

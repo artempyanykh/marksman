@@ -930,7 +930,7 @@ type MarksmanServer(client: MarksmanClient) =
             LspResult.success tokens
 
     override this.TextDocumentCodeAction(opts: CodeActionParams) =
-        withStateExclusive
+        withState
         <| fun state ->
             let docPath = opts.TextDocument.Uri |> UriWith.mkAbs
 
@@ -946,7 +946,7 @@ type MarksmanServer(client: MarksmanClient) =
             }
 
             match State.tryFindFolderAndDoc docPath state with
-            | None -> Mutation.output (LspResult.success None)
+            | None -> LspResult.success None
             | Some(folder, doc) ->
                 let config = Folder.configOrDefault folder
 
@@ -979,11 +979,11 @@ type MarksmanServer(client: MarksmanClient) =
                     Array.concat [| tocAction; createMissingFileAction |]
                     |> Array.map U2.C2
 
-                Mutation.output (LspResult.success (Some codeActions))
+                LspResult.success (Some codeActions)
 
 
     override this.TextDocumentRename(pars) =
-        withStateExclusive
+        withState
         <| fun state ->
             let docPath = pars.TextDocument.Uri |> UriWith.mkAbs
 
@@ -1003,11 +1003,11 @@ type MarksmanServer(client: MarksmanClient) =
                 }
 
             match edit with
-            | None -> Mutation.output (Ok None)
-            | Some result -> Mutation.output result
+            | None -> Ok None
+            | Some result -> result
 
     override this.TextDocumentPrepareRename(pars) =
-        withStateExclusive
+        withState
         <| fun state ->
             let docPath = pars.TextDocument.Uri |> UriWith.mkAbs
 
@@ -1017,7 +1017,7 @@ type MarksmanServer(client: MarksmanClient) =
                     return! Refactor.renameRange srcDoc pars.Position
                 }
 
-            Mutation.output (renameRange |> Option.map U3.C1 |> Ok)
+            renameRange |> Option.map U3.C1 |> Ok
 
 
     override this.TextDocumentCodeLens(pars) =

@@ -6,6 +6,8 @@ open Snapper
 
 open Marksman.Helpers
 open Marksman.Compl
+open Marksman.Doc
+open Marksman.Folder
 open Marksman.Misc
 
 /// Checks what `PartialElement.inText` finds with the cursor at `<|>`; nothing is `[]`.
@@ -14,7 +16,6 @@ let checkPartialElement (markedText: string) (expected: list<string>) =
     let element = PartialElement.inText (Text.mkText content) cursor
     checkInlineSnapshot string (Option.toList element) expected
 
-let findCandidatesInDoc folder doc pos = findCandidatesInDoc folder doc pos |> Array.ofSeq
 
 module PartialElementWiki =
     [<Fact>]
@@ -207,7 +208,17 @@ module PartialElementTag =
 
 
 module Candidates =
-    let checkSnapshot (completions: array<CompletionItem>) (expected: list<string>) =
+    /// Checks the completions offered in `doc` with the cursor at `<|>` in `markedSnippet`.
+    let checkCandidates
+        (folder: Folder)
+        (doc: Doc)
+        (markedSnippet: string)
+        (expected: list<string>)
+        =
+        let completions =
+            findCandidatesInDoc folder doc (cursorIn doc markedSnippet)
+            |> Array.ofSeq
+
         let fmtItem (ci: CompletionItem) =
             let filterText = ci.FilterText |> Option.defaultValue "<no-filter>"
 
@@ -228,19 +239,16 @@ module Candidates =
     let globalDoc1 =
         FakeDoc.Mk(
             path = "doc1.md",
-            contentLines =
-                //  012345678901234567890
-                [|
-                    "# H1" // 0
-                    "[[#"
-                    "# A"
-                    "## H2" // 3
-                    "#B"
-                    "## H2"
-                    "[](/doc%202.md#)"
-                    "[[#]]"
-                |] // 7
-        //  012345678901234567890
+            contentLines = [|
+                "# H1"
+                "[[#"
+                "# A"
+                "## H2"
+                "#B"
+                "## H2"
+                "[](/doc%202.md#)"
+                "[[#]]"
+            |]
         )
 
     let globalDoc2 =
@@ -250,31 +258,24 @@ module Candidates =
 
     [<Fact>]
     let noDupsOnAchor_intraFile () =
-        checkSnapshot (findCandidatesInDoc globalFolder globalDoc1 (Position.Mk(1, 3))) [
-            "(1,0)-(1,3): [[#H2]] / [[#H2]]"
-        ]
+        checkCandidates globalFolder globalDoc1 "[[#<|>\n# A" [ "(1,0)-(1,3): [[#H2]] / [[#H2]]" ]
 
     [<Fact>]
     let noExtraHash_wikiHeading_intraFile_issue174 () =
-        checkSnapshot (findCandidatesInDoc globalFolder globalDoc1 (Position.Mk(7, 3))) [
-            "(7,2)-(7,3): #H2 / #H2"
-        ]
+        checkCandidates globalFolder globalDoc1 "[[#<|>]]" [ "(7,2)-(7,3): #H2 / #H2" ]
 
     [<Fact>]
     let noDupsOnAchor_crossFile () =
-        checkSnapshot (findCandidatesInDoc globalFolder globalDoc2 (Position.Mk(1, 5))) [
-            "(1,0)-(1,5): [[h1#H2]] / [[h1#H2]]"
-        ]
+        checkCandidates globalFolder globalDoc2 "[[h1#<|>" [ "(1,0)-(1,5): [[h1#H2]] / [[h1#H2]]" ]
 
     [<Fact>]
     let fileWithSpaces_anchor () =
-        checkSnapshot (findCandidatesInDoc globalFolder globalDoc1 (Position.Mk(6, 15))) [
+        checkCandidates globalFolder globalDoc1 "[](/doc%202.md#<|>)" [
             "(6,3)-(6,15): /doc%202.md#d2-h2 / /doc%202.md#D2 H2"
         ]
 
     [<Fact>]
     let docAndHeadingFuzzy () =
-        //                                                                   012345
         let doc1 =
             FakeDoc.Mk(path = "doc1.md", contentLines = [| "# Doc 1"; "[[do#]]" |])
 
@@ -286,7 +287,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 5))) [
+        checkCandidates folder doc1 "[[do#<|>]]" [
             "(1,2)-(1,5): doc-2#H2.1 / do#H2.1"
             "(1,2)-(1,5): doc-2#H2.2 / do#H2.2"
             "(1,2)-(1,5): doc-3#H3 / do#H3"
@@ -302,7 +303,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 1))) [
+        checkCandidates folder doc1 "[<|>]" [
             "(1,0)-(1,2): [link-1] / [link-1]"
             "(1,0)-(1,2): [link-2] / [link-2]"
         ]
@@ -317,7 +318,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 2))) [
+        checkCandidates folder doc1 "[l<|>]" [
             "(1,1)-(1,2): link-1 / link-1"
             "(1,1)-(1,2): link-2 / link-2"
         ]
@@ -331,7 +332,7 @@ module Candidates =
         let doc3 = FakeDoc.Mk(path = "doc3.md", contentLines = [| "# Doc 3" |])
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 3))) [
+        checkCandidates folder doc1 "[](<|>)" [
             "(1,3)-(1,3): /doc2.md / <no-filter>"
             "(1,3)-(1,3): /doc3.md / <no-filter>"
         ]
@@ -345,7 +346,7 @@ module Candidates =
         let doc3 = FakeDoc.Mk(path = "doc3.md", contentLines = [| "# Doc 3" |])
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 2))) [
+        checkCandidates folder doc1 "[[<|>" [
             "(1,0)-(2,0): [[doc-2]] / [[Doc 2]]"
             "(1,0)-(2,0): [[doc-3]] / [[Doc 3]]"
         ]
@@ -360,7 +361,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 3))) [
+        checkCandidates folder doc1 "[[#<|>" [
             "(1,0)-(1,3): [[#H2.1]] / [[#H2.1]]"
             "(1,0)-(1,3): [[#H2.2]] / [[#H2.2]]"
         ]
@@ -378,7 +379,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 4))) [
+        checkCandidates folder doc1 "[[d#<|>" [
             "(1,0)-(2,0): [[doc-2#H2]] / [[d#H2]]"
             "(1,0)-(2,0): [[doc-3#H3]] / [[d#H3]]"
         ]
@@ -399,7 +400,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ], config = config)
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 4))) [
+        checkCandidates folder doc1 "[[d#<|>" [
             "(1,0)-(2,0): [[sub2/doc2#H2]] / [[d#H2]]"
             "(1,0)-(2,0): [[sub3/this is doc 3#H3]] / [[d#H3]]"
         ]
@@ -420,7 +421,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ], config = config)
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 4))) [
+        checkCandidates folder doc1 "[[d#<|>" [
             "(1,0)-(2,0): [[doc2#H2]] / [[d#H2]]"
             "(1,0)-(2,0): [[this is doc 3#H3]] / [[d#H3]]"
         ]
@@ -435,7 +436,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1; doc2 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 5))) [
+        checkCandidates folder doc1 "[[sun<|>" [
             "(1,0)-(2,0): [[sun-18-dec-2022]] / [[Sun 18 Dec 2022]]"
         ]
 
@@ -449,7 +450,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 1))) [
+        checkCandidates folder doc1 "[<|>\n" [
             "(1,0)-(1,1): [link-1] / [link-1]"
             "(1,0)-(1,1): [link-2] / [link-2]"
         ]
@@ -464,7 +465,7 @@ module Candidates =
 
         let folder = FakeFolder.Mk([ doc1 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 8))) [
+        checkCandidates folder doc1 "[link](#<|>" [
             "(1,0)-(1,8): [link](#h21) / [link](#h21)"
             "(1,0)-(1,8): [link](#h22) / [link](#h22)"
         ]
@@ -478,7 +479,7 @@ module Candidates =
         let doc3 = FakeDoc.Mk(path = "doc3.md", contentLines = [| "# Doc 3" |])
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 3))) [
+        checkCandidates folder doc1 "[](<|>" [
             "(1,0)-(2,0): [](/doc2.md) / [](/doc2.md)"
             "(1,0)-(2,0): [](/doc3.md) / [](/doc3.md)"
         ]
@@ -495,7 +496,7 @@ module Candidates =
 
         [<Fact>]
         let test1 () =
-            checkSnapshot (findCandidatesInDoc folder doc4 (Position.Mk(0, 3)))
+            checkCandidates folder doc4 "[[a<|>]]"
 
             [
                 "(0,2)-(0,3): a-a-b-b / A A B B"
@@ -505,12 +506,12 @@ module Candidates =
 
         [<Fact>]
         let test2 () =
-            checkSnapshot (findCandidatesInDoc folder doc4 (Position.Mk(1, 5)))
+            checkCandidates folder doc4 "[[a-a<|>]]"
             [ "(1,2)-(1,5): a-a-b-b / A A B B"; "(1,2)-(1,5): a-a-c-c / A A C C" ]
 
         [<Fact>]
         let test3 () =
-            checkSnapshot (findCandidatesInDoc folder doc4 (Position.Mk(2, 5)))
+            checkCandidates folder doc4 "[[a-b<|>]]"
             [ "(2,2)-(2,5): a-a-b-b / A A B B"; "(2,2)-(2,5): a-b-b-d / A B B D" ]
 
     module WikiWithSpaces_FileStem =
@@ -531,7 +532,7 @@ module Candidates =
 
         [<Fact>]
         let test1 () =
-            checkSnapshot (findCandidatesInDoc folder doc4 (Position.Mk(0, 4)))
+            checkCandidates folder doc4 "[[do<|>]]"
 
             [
                 "(0,2)-(0,4): another doc / Doc 3"
@@ -541,36 +542,23 @@ module Candidates =
 
         [<Fact>]
         let test2 () =
-            checkSnapshot (findCandidatesInDoc folder doc4 (Position.Mk(1, 7))) [
-                "(1,2)-(1,7): doc one / Doc 1"
-            ]
+            checkCandidates folder doc4 "[[doc o<|>]]" [ "(1,2)-(1,7): doc one / Doc 1" ]
 
         [<Fact>]
         let test3 () =
-            checkSnapshot (findCandidatesInDoc folder doc4 (Position.Mk(2, 5))) [
-                "(2,2)-(2,5): another doc / Doc 3"
-            ]
+            checkCandidates folder doc4 "[[ano<|>]]" [ "(2,2)-(2,5): another doc / Doc 3" ]
 
     [<Fact>]
     let wiki_HeadingWithSpecialChars_NotEncoded () =
         let doc1 =
             FakeDoc.Mk(
                 path = "doc1.md",
-                contentLines = [|
-                    "# Doc 1"
-                    "## Foo / Bar"
-                    "## Baz"
-                    //1234
-                    "[[#f"
-                    ""
-                |]
+                contentLines = [| "# Doc 1"; "## Foo / Bar"; "## Baz"; "[[#f"; "" |]
             )
 
         let folder = FakeFolder.Mk([ doc1 ])
 
-        checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(3, 4))) [
-            "(3,0)-(3,4): [[#Foo / Bar]] / [[#Foo / Bar]]"
-        ]
+        checkCandidates folder doc1 "[[#f<|>" [ "(3,0)-(3,4): [[#Foo / Bar]] / [[#Foo / Bar]]" ]
 
     [<Fact>]
     // # has a special meaning in URIs. Because of this Uri library doesn't handle
@@ -584,25 +572,24 @@ module Candidates =
             )
 
         let doc2 =
-            //                                              0123456789012345
             FakeDoc.Mk(path = "doc2.md", contentLines = [| "[[blah%23blah#]]" |])
 
         let config = { Config.Config.Empty with complWikiStyle = Some Config.FileStem }
 
         let folder = FakeFolder.Mk([ doc1; doc2 ], config)
 
-        checkSnapshot (findCandidatesInDoc folder doc2 (Position.Mk(0, 14))) []
+        checkCandidates folder doc2 "[[blah%23blah#<|>]]" []
 
     [<Fact>]
     let wiki_CrossHeading_TitleNameVsSlug () =
         let d1 =
             FakeDoc.Mk(path = "d1.md", contentLines = [| "# Doc Title"; "## Subtitle" |])
-        //                                                     01234567890123
+
         let d2 = FakeDoc.Mk(path = "d2.md", contentLines = [| "[[Doc Title#]]" |])
 
         let folder = FakeFolder.Mk([ d1; d2 ])
 
-        checkSnapshot (findCandidatesInDoc folder d2 (Position.Mk(0, 12))) [
+        checkCandidates folder d2 "[[Doc Title#<|>]]" [
             "(0,2)-(0,12): doc-title#Subtitle / Doc Title#Subtitle"
         ]
 
@@ -612,9 +599,7 @@ module Candidates =
                 path = "doc1.md",
                 contentLines = [|
                     "We have #tag and #anotherTag"
-                    //12345678901234567
                     "And an opening # "
-                    //12345678901234567
                     "And partial #ta "
                 |]
             )
@@ -626,7 +611,7 @@ module Candidates =
 
         [<Fact>]
         let tagOpening () =
-            checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(1, 16)))
+            checkCandidates folder doc1 "And an opening #<|> "
 
             [
                 "(1,16)-(1,16): tag / <no-filter>"
@@ -638,7 +623,7 @@ module Candidates =
 
         [<Fact>]
         let tagWithName () =
-            checkSnapshot (findCandidatesInDoc folder doc1 (Position.Mk(2, 15)))
+            checkCandidates folder doc1 "And partial #ta<|> "
 
             [
                 "(2,13)-(2,15): tag / <no-filter>"

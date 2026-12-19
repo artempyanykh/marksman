@@ -504,6 +504,75 @@ module Candidates =
             "(1,0)-(2,0): [](/doc3.md) / [](/doc3.md)"
         ]
 
+    module InsideFinishedLinks =
+        let doc1 =
+            FakeDoc.Mk(
+                path = "doc1.md",
+                contentLines = [|
+                    "# Doc 1"
+                    "[[do#H2]]"
+                    "[text][l]"
+                    "[text](/doc2.md)"
+                    "[text](#h)"
+                    "[text](/doc2.md#h)"
+                    "[part](/doc2.md#h"
+                    "[[doc#H"
+                    "## Here"
+                    ""
+                    "[l1]: url"
+                |]
+            )
+
+        let doc2 =
+            FakeDoc.Mk(path = "doc2.md", contentLines = [| "# Doc 2"; "## H2.1"; "## Hello" |])
+
+        let folder = FakeFolder.Mk([ doc1; doc2 ])
+
+        [<Fact>]
+        let wikiDocBeforeHeading () =
+            checkCandidates folder doc1 "[[do<|>#H2]]" [ "(1,2)-(1,4): doc-2 / Doc 2" ]
+
+        [<Fact>]
+        let unfinishedWikiDocBeforeHeading () =
+            checkCandidates folder doc1 "[[doc<|>#H" [
+                "(7,0)-(7,7): [[doc-2#H2.1]] / [[doc#H2.1]]"
+                "(7,0)-(7,7): [[doc-2#Hello]] / [[doc#Hello]]"
+            ]
+
+        [<Fact>]
+        let fullReferenceLabel () =
+            checkCandidates folder doc1 "[text][l<|>]" [ "(2,7)-(2,8): l1 / l1" ]
+
+        [<Fact>]
+        let inlinePath () =
+            checkCandidates folder doc1 "[text](/doc<|>2.md)" [
+                "(3,7)-(3,15): /doc2.md / <no-filter>"
+            ]
+
+        [<Fact>]
+        let inlineAnchorInSameDoc () =
+            checkCandidates folder doc1 "[text](#h<|>)" [ "(4,8)-(4,9): here / here" ]
+
+        [<Fact>]
+        let inlinePathBeforeAnchor () =
+            checkCandidates folder doc1 "[text](/doc<|>2.md#h)" [
+                "(5,7)-(5,15): /doc2.md / <no-filter>"
+            ]
+
+        [<Fact>]
+        let inlineAnchorInOtherDoc () =
+            checkCandidates folder doc1 "md#h<|>)" [
+                "(5,7)-(5,17): /doc2.md#h21 / /doc2.md#H2.1"
+                "(5,7)-(5,17): /doc2.md#hello / /doc2.md#Hello"
+            ]
+
+        [<Fact>]
+        let unfinishedInlineAnchorInOtherDoc () =
+            checkCandidates folder doc1 "[part](/doc2.md#h<|>" [
+                "(6,0)-(6,17): [part](/doc2.md#h21) / [part](/doc2.md#H2.1)"
+                "(6,0)-(6,17): [part](/doc2.md#hello) / [part](/doc2.md#Hello)"
+            ]
+
     module WikiWithSpaces_TitleSlug =
         let doc1 = FakeDoc.Mk(path = "doc1.md", contentLines = [| "# A A B B" |])
         let doc2 = FakeDoc.Mk(path = "doc2.md", contentLines = [| "# A A C C" |])

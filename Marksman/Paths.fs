@@ -308,9 +308,12 @@ module RootPath =
         match path with
         | Rel _ -> true
         | Abs enclosed ->
-            let (AbsPath enclosing) = AbsPath.resolve enclosing
-            let (AbsPath enclosed) = AbsPath.resolve enclosed
-            enclosed.StartsWith(enclosing)
+            let enclosing = LocalPath.components (Abs(AbsPath.resolve enclosing))
+            let enclosed = LocalPath.components (Abs(AbsPath.resolve enclosed))
+
+            // Whole components have to match: `/w/notes` doesn't contain `/w/notes-archive/a.md`.
+            enclosed.Length >= enclosing.Length
+            && Array.forall2 (=) enclosing enclosed[.. enclosing.Length - 1]
 
     let filename (RootPath p) = AbsPath.filename p
     let filenameStem (RootPath p) = AbsPath.filenameStem p

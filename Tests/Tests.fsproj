@@ -5,6 +5,8 @@
         <IsPackable>false</IsPackable>
         <GenerateProgramFile>false</GenerateProgramFile>
         <TargetFramework>net10.0</TargetFramework>
+        <!-- FS0193: a check that is missing its last argument asserts nothing. -->
+        <WarningsAsErrors>FS0193</WarningsAsErrors>
     </PropertyGroup>
 
     <ItemGroup>

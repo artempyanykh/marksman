@@ -353,8 +353,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[](<|>)" [
-            "(1,3)-(1,3): /doc2.md / <no-filter>"
-            "(1,3)-(1,3): /doc3.md / <no-filter>"
+            "(1,3)-(1,3): /doc2.md / /doc2.md"
+            "(1,3)-(1,3): /doc3.md / /doc3.md"
         ]
 
     [<Fact>]
@@ -512,6 +512,18 @@ module Candidates =
         let doc2 = FakeDoc.Mk(path = "doc2.md", contentLines = [| "# Doc 2" |])
         checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "see (/doc<|>" []
 
+    [<Fact>]
+    let inlinePathIsFilteredByItsEncodedForm () =
+        let doc1 =
+            FakeDoc.Mk(path = "doc1.md", contentLines = [| "# Doc 1"; "[text](/my%20)" |])
+
+        let doc2 =
+            FakeDoc.Mk(path = "my notes.md", contentLines = [| "# Notes" |])
+
+        checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "[text](/my%20<|>)" [
+            "(1,7)-(1,13): /my%20notes.md / /my%20notes.md"
+        ]
+
     module InsideFinishedLinks =
         let doc1 =
             FakeDoc.Mk(
@@ -554,7 +566,7 @@ module Candidates =
         [<Fact>]
         let inlinePath () =
             checkCandidates folder doc1 "[text](/doc<|>2.md)" [
-                "(3,7)-(3,15): /doc2.md / <no-filter>"
+                "(3,7)-(3,15): /doc2.md / /doc2.md"
             ]
 
         [<Fact>]
@@ -564,7 +576,7 @@ module Candidates =
         [<Fact>]
         let inlinePathBeforeAnchor () =
             checkCandidates folder doc1 "[text](/doc<|>2.md#h)" [
-                "(5,7)-(5,15): /doc2.md / <no-filter>"
+                "(5,7)-(5,15): /doc2.md / /doc2.md"
             ]
 
         [<Fact>]

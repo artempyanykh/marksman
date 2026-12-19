@@ -540,6 +540,7 @@ module Completions =
                     Detail = detail
                     TextEdit =
                         Some(U2.C1 { Range = Range.Mk(pos, pos); NewText = targetPathEncoded })
+                    FilterText = Some targetPathEncoded
                     Kind = Some CompletionItemKind.Reference
             }
         | E(ML { data = MdLink.IL(_, Some url, _) }) ->
@@ -549,6 +550,7 @@ module Completions =
                     CompletionItem.Create(targetPath) with
                         Detail = detail
                         TextEdit = Some(U2.C1 { Range = url.range; NewText = targetPathEncoded })
+                        FilterText = Some targetPathEncoded
                         Kind = Some CompletionItemKind.Reference
                 }
             | _ -> None

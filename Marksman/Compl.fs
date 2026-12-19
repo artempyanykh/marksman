@@ -373,12 +373,17 @@ module Site =
             |> Option.bind (fun line -> PartialElement.tagOpeningInLine line pos)
             |> Option.bind ofUnfinished
 
-        match Cst.linkAtPos pos cst with
-        | Some link -> ofElement pos link
-        | None ->
-            match line |> Option.bind (fun line -> PartialElement.linkInLine line pos) with
-            | Some link -> ofUnfinished link
-            | None -> finishedTag () |> Option.orElseWith tagOpening
+        let finishedLink () = Cst.linkAtPos pos cst |> Option.bind (ofElement pos)
+
+        let unfinishedLink () =
+            line
+            |> Option.bind (fun line -> PartialElement.linkInLine line pos)
+            |> Option.bind ofUnfinished
+
+        finishedLink ()
+        |> Option.orElseWith unfinishedLink
+        |> Option.orElseWith finishedTag
+        |> Option.orElseWith tagOpening
 
 module CompletionHelpers =
     let wikiTargetLink (config: Config) (doc: Doc) : WikiDest =

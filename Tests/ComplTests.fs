@@ -710,6 +710,8 @@ module Candidates =
                     "We have #tag and #anotherTag"
                     "And an opening # "
                     "And partial #ta "
+                    "In parentheses (#ta"
+                    "Opening in parentheses (#"
                 |]
             )
 
@@ -734,4 +736,22 @@ module Candidates =
                 "(2,13)-(2,15): anotherTag / <no-filter>"
                 "(2,13)-(2,15): tag / <no-filter>"
                 "(2,13)-(2,15): otherDocTag / <no-filter>"
+            ]
+
+        [<Fact>]
+        let tagInParentheses () =
+            checkCandidates folder doc1 "(#ta<|>" [
+                "(3,17)-(3,19): anotherTag / <no-filter>"
+                "(3,17)-(3,19): tag / <no-filter>"
+                "(3,17)-(3,19): otherDocTag / <no-filter>"
+            ]
+
+        [<Fact>]
+        let tagOpeningInParentheses () =
+            checkCandidates folder doc1 "Opening in parentheses (#<|>" [
+                "(4,25)-(4,25): anotherTag / <no-filter>"
+                "(4,25)-(4,25): ta / <no-filter>"
+                "(4,25)-(4,25): tag / <no-filter>"
+                "(4,25)-(4,25): otherDocTag / <no-filter>"
+                "(4,25)-(4,25): somethingElse / <no-filter>"
             ]

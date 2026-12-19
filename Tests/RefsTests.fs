@@ -509,9 +509,6 @@ module EncodingTests =
         | Dest.LinkDef(doc, node) ->
             let defName = MdLinkDef.label node.data
             $"{Doc.name doc} / {defName}"
-        | Dest.Tag(doc, node) ->
-            let tag = node.text
-            $"{Doc.name doc} / {tag}"
 
     let resolve doc linkText =
         let el = requireElement doc linkText

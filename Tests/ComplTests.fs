@@ -496,9 +496,7 @@ module Candidates =
 
         [<Fact>]
         let test1 () =
-            checkCandidates folder doc4 "[[a<|>]]"
-
-            [
+            checkCandidates folder doc4 "[[a<|>]]" [
                 "(0,2)-(0,3): a-a-b-b / A A B B"
                 "(0,2)-(0,3): a-a-c-c / A A C C"
                 "(0,2)-(0,3): a-b-b-d / A B B D"
@@ -506,13 +504,17 @@ module Candidates =
 
         [<Fact>]
         let test2 () =
-            checkCandidates folder doc4 "[[a-a<|>]]"
-            [ "(1,2)-(1,5): a-a-b-b / A A B B"; "(1,2)-(1,5): a-a-c-c / A A C C" ]
+            checkCandidates folder doc4 "[[a-a<|>]]" [
+                "(1,2)-(1,5): a-a-b-b / A A B B"
+                "(1,2)-(1,5): a-a-c-c / A A C C"
+            ]
 
         [<Fact>]
         let test3 () =
-            checkCandidates folder doc4 "[[a-b<|>]]"
-            [ "(2,2)-(2,5): a-a-b-b / A A B B"; "(2,2)-(2,5): a-b-b-d / A B B D" ]
+            checkCandidates folder doc4 "[[a-b<|>]]" [
+                "(2,2)-(2,5): a-a-b-b / A A B B"
+                "(2,2)-(2,5): a-b-b-d / A B B D"
+            ]
 
     module WikiWithSpaces_FileStem =
         let doc1 = FakeDoc.Mk(path = "doc one.md", contentLines = [| "# Doc 1" |])
@@ -532,9 +534,7 @@ module Candidates =
 
         [<Fact>]
         let test1 () =
-            checkCandidates folder doc4 "[[do<|>]]"
-
-            [
+            checkCandidates folder doc4 "[[do<|>]]" [
                 "(0,2)-(0,4): another doc / Doc 3"
                 "(0,2)-(0,4): doc one / Doc 1"
                 "(0,2)-(0,4): doc two / Doc 2"
@@ -611,9 +611,7 @@ module Candidates =
 
         [<Fact>]
         let tagOpening () =
-            checkCandidates folder doc1 "And an opening #<|> "
-
-            [
+            checkCandidates folder doc1 "And an opening #<|> " [
                 "(1,16)-(1,16): tag / <no-filter>"
                 "(1,16)-(1,16): anotherTag / <no-filter>"
                 "(1,16)-(1,16): ta / <no-filter>"
@@ -623,9 +621,7 @@ module Candidates =
 
         [<Fact>]
         let tagWithName () =
-            checkCandidates folder doc1 "And partial #ta<|> "
-
-            [
+            checkCandidates folder doc1 "And partial #ta<|> " [
                 "(2,13)-(2,15): tag / <no-filter>"
                 "(2,13)-(2,15): anotherTag / <no-filter>"
                 "(2,13)-(2,15): otherDocTag / <no-filter>"

@@ -15,7 +15,6 @@ open FSharpPlus.GenericBuilders
 open Marksman.Config
 open Marksman.Cst
 open Marksman.Diag
-open Marksman.Index
 open Marksman.Misc
 open Marksman.Names
 open Marksman.Paths

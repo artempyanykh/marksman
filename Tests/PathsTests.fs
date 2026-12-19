@@ -69,6 +69,13 @@ module PathUriTests =
         Assert.Equal("e:\\notes", puri)
 
     [<Fact>]
+    let testPathFromUri_reservedCharacters () =
+        let uri = "file:///e%3A/notes/a%23b%3Fc%2520d.md"
+        let puri = LocalPath.ofUri uri |> LocalPath.toSystem
+
+        Assert.Equal("e:\\notes\\a#b?c%20d.md", puri)
+
+    [<Fact>]
     let testWinPathFromPath () =
         let puri = LocalPath.ofUri "E:\\notes (precious)" |> LocalPath.toSystem
 

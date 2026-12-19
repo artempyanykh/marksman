@@ -49,192 +49,123 @@ module PartialElement =
         | PartialElement.ReferenceLink(_, range)
         | PartialElement.Tag(_, range) -> range
 
+    /// Finds the link the cursor is in when its closing brackets are missing, so the
+    /// parser did not recognise it. Looks left of the cursor for the nearest bracket,
+    /// which has to be an opening one, and right of it for where the typed text ends.
     let linkInLine (line: Line) (pos: Position) : option<PartialElement> =
-        monad' {
-            let! startCursor =
-                match Line.toCursorAt pos line with
-                | Some cursor -> Cursor.backward cursor
-                | _ when Line.endsAt pos line -> Line.endCursor line
-                | _ -> None
+        let lineNo = int pos.Line
+        let content = line.text.Substring(Line.range line)
+        let cursor = int pos.Character
 
-            // A closing bracket between an opening one and the cursor means the cursor is past
-            // an element that's already complete.
-            let! precedingPunct =
-                startCursor
-                |> Cursor.tryFindCharMatching Cursor.backward (fun c -> "[(])".Contains(c))
-                |> Option.filter (fun cursor -> "[(".Contains(Cursor.char cursor))
+        let lineRange = Line.range line
 
-            let lineRange = Line.range line
+        // On the last line of a text without a trailing newline the line's range ends
+        // at the start of the next line.
+        let range (start: int) (end_: int) =
+            let endPos =
+                if end_ = content.Length then
+                    lineRange.End
+                else
+                    Position.Mk(lineNo, end_)
 
-            match Cursor.backwardChar precedingPunct, Cursor.char precedingPunct with
-            | Some '[', '[' -> // wiki
-                let elementStart = Cursor.backward precedingPunct |> Option.get
+            Range.Mk(Position.Mk(lineNo, start), endPos)
 
-                let findEnd =
-                    Cursor.tryFindCharMatching Cursor.forward (fun c ->
-                        Char.IsWhiteSpace(c) || c = ']' || c = '[' || c = ')' || c = '(')
+        let node (start: int) (end_: int) =
+            Node.mkText (content.Substring(start, end_ - start)) (range start end_)
 
-                // No need to try to match ]] because then it would be a proper Element, not
-                // just a partial one
-                let inputEnd = Cursor.forward startCursor >>= findEnd
+        let isBracket (c: char) = "[]()".Contains(c)
 
-                let elementEnd =
-                    match inputEnd with
-                    | Some endCursor when (Cursor.char endCursor) = ']' -> Cursor.forward endCursor
-                    | other -> other
+        // Where the typed text stops, and where the element does: a closing bracket
+        // that follows the text belongs to the element.
+        let ends (isAfterInput: char -> bool) (closing: char) =
+            let inputEnd =
+                seq { cursor .. content.Length - 1 }
+                |> Seq.tryFind (fun i -> isAfterInput content[i])
+                |> Option.defaultValue content.Length
 
-                let elementRangeEnd =
-                    elementEnd |>> Cursor.pos |> Option.defaultValue lineRange.End
+            let closes = inputEnd < content.Length && content[inputEnd] = closing
+            inputEnd, (if closes then inputEnd + 1 else inputEnd)
 
-                let elementRange = Range.Mk(Cursor.pos elementStart, elementRangeEnd)
+        let opening =
+            if cursor < 1 || cursor > content.Length then
+                -1
+            else
+                content.LastIndexOfAny([| '['; ']'; '('; ')' |], cursor - 1)
 
-                let dest, heading =
-                    monad' {
-                        let! inputStart =
-                            (Cursor.forward precedingPunct)
-                            |> Option.filter (fun x -> Cursor.pos x < elementRangeEnd)
+        let inputStart = opening + 1
 
-                        let inputRangeStart = Cursor.pos inputStart
+        if opening < 0 then
+            None
+        else if content[opening] = '[' && opening > 0 && content[opening - 1] = '[' then
+            let inputEnd, elementEnd =
+                ends (fun c -> Char.IsWhiteSpace(c) || isBracket c) ']'
 
-                        let inputRangeEnd =
-                            inputEnd |>> Cursor.pos |> Option.defaultValue lineRange.End
+            let dest, heading =
+                if inputStart < elementEnd then
+                    let url =
+                        Url.ofTextNode WikiEncoded.mkUnchecked (node inputStart inputEnd)
 
-                        let inputRange = Range.Mk(inputRangeStart, inputRangeEnd)
+                    url.url, url.anchor
+                else
+                    None, None
 
-                        let inputNode =
-                            let text = line.text.Substring(inputRange)
-                            Node.mkText text inputRange
+            Some(PartialElement.WikiLink(dest, heading, range (opening - 1) elementEnd))
+        else if content[opening] = '[' then
+            let inputEnd, elementEnd =
+                ends (fun c -> Char.IsWhiteSpace(c) || c = ']') ']'
 
-                        let url = Url.ofTextNode WikiEncoded.mkUnchecked inputNode
-                        url.url, url.anchor
-                    }
-                    |> Option.defaultValue (None, None)
+            let label =
+                if inputStart < inputEnd then Some(node inputStart inputEnd) else None
 
+            Some(PartialElement.ReferenceLink(label, range opening elementEnd))
+        else if content[opening] = '(' then
+            let inputEnd, elementEnd =
+                ends (fun c -> Char.IsWhiteSpace(c) || isBracket c) ')'
 
-                PartialElement.WikiLink(dest, heading, elementRange)
-            | _, '[' ->
-                let elementStart = precedingPunct
-                let inputStart = Cursor.forward precedingPunct
+            // The text part, when the parenthesis follows `[...]`
+            let textStart =
+                if opening >= 2 && content[opening - 1] = ']' then
+                    let bracket =
+                        content.LastIndexOfAny([| '['; ']'; '('; ')' |], opening - 2)
 
-                let findEnd =
-                    Cursor.tryFindCharMatching Cursor.forward (fun c ->
-                        Char.IsWhiteSpace(c) || c = ']')
+                    if bracket >= 0 && content[bracket] = '[' then
+                        Some(bracket + 1)
+                    else
+                        None
+                else
+                    None
 
-                let inputEnd = Cursor.forward startCursor >>= findEnd
+            let path, anchor =
+                if inputStart < inputEnd then
+                    let url = Url.ofTextNode UrlEncoded.mkUnchecked (node inputStart inputEnd)
+                    url.url, url.anchor
+                else
+                    None, None
 
-                let elementEnd =
-                    match inputEnd with
-                    | Some endCursor when (Cursor.char endCursor) = ']' -> Cursor.forward endCursor
-                    | other -> other
+            // A URL has no whitespace, so whitespace before the cursor means this is
+            // an ordinary parenthesis
+            if
+                content.Substring(inputStart, cursor - inputStart)
+                |> Seq.exists Char.IsWhiteSpace
+            then
+                None
+            else
+                match textStart with
+                | Some textStart ->
+                    let text = node textStart (opening - 1)
 
-                let elementRangeEnd =
-                    elementEnd |>> Cursor.pos |> Option.defaultValue lineRange.End
-
-                let inputRange =
-                    Range.Mk(
-                        inputStart |>> Cursor.pos |> Option.defaultValue lineRange.End,
-                        inputEnd |>> Cursor.pos |> Option.defaultValue lineRange.End
+                    Some(
+                        PartialElement.InlineLink(
+                            Some text,
+                            path,
+                            anchor,
+                            range (textStart - 1) elementEnd
+                        )
                     )
-
-                let input =
-                    if inputRange.IsEmpty() then
-                        None
-                    else
-                        inputStart |> Option.map (fun _ -> line.text.Substring(inputRange))
-
-                let inputNode = input |>> fun input -> Node.mkText input inputRange
-
-                let elementRange = Range.Mk(Cursor.pos elementStart, elementRangeEnd)
-
-                PartialElement.ReferenceLink(inputNode, elementRange)
-            | _, '(' -> // "inline link"
-                let findStartOrWs =
-                    Cursor.tryFindCharMatching Cursor.backward (fun c ->
-                        Char.IsWhiteSpace(c) || c = '[' || c = ']' || c = '(' || c = ')')
-
-                let findStart =
-                    Cursor.tryFindCharMatching Cursor.backward (fun c ->
-                        c = '[' || c = ']' || c = '(' || c = ')')
-
-                // Inline link can't have whitespace in the URL part. Short-circuit to exit
-                let doubleCheckStart =
-                    findStartOrWs startCursor
-                    |> Option.defaultWith (fun () ->
-                        failwith "Expected to find a cursor, found none")
-
-                let! _ =
-                    if Cursor.isBeforeOrAt doubleCheckStart precedingPunct then
-                        Some()
-                    else
-                        None
-
-                let precedingClosingBracket =
-                    Cursor.backward precedingPunct
-                    |> Option.filter (fun c -> Cursor.char c = ']')
-
-                let potentialStart =
-                    precedingClosingBracket >>= Cursor.backward >>= findStart
-
-                let elementStart, textNode =
-                    match potentialStart with
-                    | Some c when Cursor.char c = '[' ->
-                        // proper inline link start [...](
-                        let textStart = Cursor.forward c
-                        let textEnd = Cursor.backward precedingPunct
-
-                        let textNode =
-                            Option.map2
-                                (fun s e ->
-                                    let range = Range.Mk(Cursor.pos s, Cursor.pos e)
-                                    let text = line.text.Substring(range)
-                                    Node.mkText text range)
-                                textStart
-                                textEnd
-
-                        c, textNode
-                    | _ -> precedingPunct, None
-
-                let findEnd =
-                    Cursor.tryFindCharMatching Cursor.forward (fun c ->
-                        Char.IsWhiteSpace(c) || c = '[' || c = ']' || c = '(' || c = ')')
-
-                let labelStart = Cursor.forward precedingPunct
-                let labelEnd = Cursor.forward startCursor >>= findEnd
-
-                let labelRangeStart =
-                    labelStart |>> Cursor.pos |> Option.defaultValue lineRange.End
-
-                let labelRangeEnd =
-                    labelEnd |>> Cursor.pos |> Option.defaultValue lineRange.End
-
-                let labelRange = Range.Mk(labelRangeStart, labelRangeEnd)
-
-                let labelNode =
-                    if labelRange.IsEmpty() then
-                        None
-                    else
-                        let text = line.text.Substring(labelRange)
-                        Node.mkText text labelRange |> Some
-
-                let path, anchor =
-                    labelNode
-                    |>> Url.ofTextNode UrlEncoded.mkUnchecked
-                    |>> (fun url -> url.url, url.anchor)
-                    |> Option.defaultValue (None, None)
-
-                let elementEnd =
-                    match labelEnd with
-                    | Some endCursor when (Cursor.char endCursor) = ')' -> Cursor.forward endCursor
-                    | other -> other
-
-                let elementRangeEnd =
-                    elementEnd |>> Cursor.pos |> Option.defaultValue lineRange.End
-
-                let elementRange = Range.Mk(Cursor.pos elementStart, elementRangeEnd)
-
-                PartialElement.InlineLink(textNode, path, anchor, elementRange)
-            | _, _ -> return! None
-        }
+                | None ->
+                    Some(PartialElement.InlineLink(None, path, anchor, range opening elementEnd))
+        else
+            None
 
     let tagOpeningInLine (line: Line) (pos: Position) : option<PartialElement> =
         let potentialHash =

@@ -7,6 +7,8 @@ open Marksman.Doc
 open Marksman.Folder
 open Marksman.State
 open Marksman.Refs
+open Marksman.Structure
+open Marksman.Syms
 
 let findReferencesLens = "marksman.findReferences"
 
@@ -46,14 +48,12 @@ let buildReferenceLens (client: ClientDescription) (folder: Folder) (doc: Doc) (
         None
 
 let forDoc (client: ClientDescription) (folder: Folder) (doc: Doc) =
-    let headingLenses =
-        doc.Index.headings
-        |> Seq.map Cst.H
-        |> Seq.choose (buildReferenceLens client folder doc)
-
-    let linkDefLenses =
-        doc.Index.linkDefs
-        |> Seq.map Cst.MLD
-        |> Seq.choose (buildReferenceLens client folder doc)
-
-    Seq.append headingLenses linkDefLenses |> Array.ofSeq
+    seq {
+        for sym, els in Structure.symbolsWithConcrete doc.Structure do
+            match sym with
+            | Sym.Def _ -> yield! els
+            | _ -> ()
+    }
+    |> Seq.sortBy (fun el -> el.Range.Start)
+    |> Seq.choose (buildReferenceLens client folder doc)
+    |> Array.ofSeq

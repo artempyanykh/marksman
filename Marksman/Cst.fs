@@ -429,3 +429,24 @@ module Cst =
     // TODO: speed this up. We can do faster search since the elements are ordered by their position/scope
     let elementAtPos (pos: Position) (cst: Cst) : option<Element> =
         Array.tryFind (fun el -> (Element.range el).ContainsInclusive(pos)) (elements cst)
+
+    /// The link the position is in. A position right after a link is not in it: there
+    /// the next link starts, or a new element is being typed.
+    let linkAtPos (pos: Position) (cst: Cst) : option<Element> =
+        let isAtPos el =
+            let range = Element.range el
+            range.Start <= pos && pos < range.End
+
+        let wikiLink =
+            elements cst
+            |> Array.tryFind (function
+                | WL _ as el -> isAtPos el
+                | _ -> false)
+
+        let mdLink () =
+            elements cst
+            |> Array.tryFind (function
+                | ML _ as el -> isAtPos el
+                | _ -> false)
+
+        wikiLink |> Option.orElseWith mdLink

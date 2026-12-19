@@ -109,16 +109,6 @@ module Index =
     let filterHeadingBySlug slug index =
         index.headingsBySlug |> Map.tryFind slug |> Option.defaultValue []
 
-    let linkAtPos (pos: Position) index =
-        let matching el =
-            let range = Node.range el
-            range.Start <= pos && pos < range.End
-
-        let fromWiki () = Array.tryFind matching index.wikiLinks |> Option.map WL
-        let fromMd () = Array.tryFind matching index.mdLinks |> Option.map ML
-
-        fromWiki () |> Option.orElseWith fromMd
-
     let declAtPos (pos: Position) (index: Index) : option<Element> =
         let matching el =
             let range = Node.range el

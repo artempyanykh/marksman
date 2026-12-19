@@ -752,7 +752,7 @@ module Candidates =
         matchingTags
 
 let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
-    let link () = Doc.index doc |> Index.linkAtPos pos |> Option.map E
+    let link () = Doc.cst doc |> Cst.linkAtPos pos |> Option.map E
 
     let tag () =
         Doc.index doc

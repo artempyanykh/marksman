@@ -349,6 +349,8 @@ module Proposal =
 
         let relPath doc = Doc.pathFromRoot doc |> RelPath.toSystem
 
+        let inlineTarget doc = (relPath doc).AbsPathUrlEncode()
+
         let nameUnlessPath doc =
             Some(Doc.name doc) |> Option.filter (fun name -> name <> relPath doc)
 
@@ -396,9 +398,10 @@ module Proposal =
                 | None -> Seq.empty
 
             docs
-            |> Seq.map (fun doc ->
-                let encoded = (relPath doc).AbsPathUrlEncode()
-                { mk (relPath doc) encoded encoded with detail = nameUnlessPath doc })
+            |> Seq.map (fun doc -> {
+                mk (relPath doc) (inlineTarget doc) (inlineTarget doc) with
+                    detail = nameUnlessPath doc
+            })
         | InlineAnchor(None, input) ->
             Candidates.findHeadingCandidates folder srcDoc None input
             |> Seq.map (fun (_, heading) -> mk heading (Slug.str heading) (Slug.str heading))
@@ -407,16 +410,13 @@ module Proposal =
             | None -> Seq.empty
             | Some name ->
                 Candidates.findHeadingCandidates folder srcDoc (Some name) input
-                |> Seq.map (fun (doc, heading) ->
-                    let encoded = (relPath doc).AbsPathUrlEncode()
-
-                    {
-                        mk
-                            $"{relPath doc} / {heading}"
-                            $"{encoded}#{Slug.str heading}"
-                            $"{encoded}#{heading}" with
-                            detail = nameUnlessPath doc
-                    })
+                |> Seq.map (fun (doc, heading) -> {
+                    mk
+                        $"{relPath doc} / {heading}"
+                        $"{inlineTarget doc}#{Slug.str heading}"
+                        $"{inlineTarget doc}#{heading}" with
+                        detail = nameUnlessPath doc
+                })
         | Tag input ->
             Candidates.findTagCandidates folder input
             // IDEA: since we have numUsages we could provide sort text that would sort based on usages.

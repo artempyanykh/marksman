@@ -1,6 +1,8 @@
 module Marksman.Helpers
 
+open System
 open System.Runtime.InteropServices
+open Ionide.LanguageServerProtocol.Types
 open Marksman.Config
 open Snapper
 open Marksman.Misc
@@ -37,6 +39,20 @@ let checkInlineSnapshot (fmt: 'a -> string) (things: seq<'a>) (snapshot: seq<str
     let lines = Seq.map (fun x -> (fmt x).Lines()) things |> Seq.concat
 
     lines.ShouldMatchInlineSnapshot(snapshot)
+
+/// Splits text with a single `<|>` cursor marker into the text without the marker and the
+/// position the marker was at.
+let withCursor (markedText: string) : string * Position =
+    let marker = "<|>"
+    let offset = markedText.IndexOf(marker)
+
+    if offset < 0 || markedText.IndexOf(marker, offset + 1) >= 0 then
+        failwith $"Expected exactly one {marker} in: {markedText}"
+
+    let content = markedText.Remove(offset, marker.Length)
+    let lineStart = content.LastIndexOf('\n', max 0 (offset - 1)) + 1
+    let line = content.AsSpan(0, offset).Count('\n')
+    content, Position.Mk(line, offset - lineStart)
 
 let applyDocumentAction (doc: Doc) (action: DocumentAction) : string =
     let before, after = (Doc.text doc).Cutout(action.edit)

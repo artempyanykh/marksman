@@ -8,340 +8,202 @@ open Marksman.Helpers
 open Marksman.Compl
 open Marksman.Misc
 
-let tryParsePartialElement text line col = PartialElement.inText text (Position.Mk(line, col))
-let parsePartialElement text line col = tryParsePartialElement text line col |> Option.get
+/// Checks what `PartialElement.inText` finds with the cursor at `<|>`; nothing is `[]`.
+let checkPartialElement (markedText: string) (expected: list<string>) =
+    let content, cursor = withCursor markedText
+    let element = PartialElement.inText (Text.mkText content) cursor
+    checkInlineSnapshot string (Option.toList element) expected
+
 let findCandidatesInDoc folder doc pos = findCandidatesInDoc folder doc pos |> Array.ofSeq
 
 module PartialElementWiki =
-    let checkSnapshot els (expected: list<string>) =
-        let lines = Seq.map (fun x -> x.ToString().Lines()) els |> Array.concat
-        lines.ShouldMatchInlineSnapshot(expected)
+    [<Fact>]
+    let empty () = checkPartialElement "<|>" []
 
     [<Fact>]
-    let empty () =
-        let text = Text.mkText ""
-        Assert.Equal(None, tryParsePartialElement text 0 0)
+    let emptyEof () = checkPartialElement "[[<|>" [ "WL (0,0)-(1,0): dest=∅; heading=∅" ]
 
     [<Fact>]
-    let emptyEof () =
-        let text = Text.mkText "[["
-        checkSnapshot [ (parsePartialElement text 0 2) ] [ "WL (0,0)-(1,0): dest=∅; heading=∅" ]
+    let emptyEol () = checkPartialElement "[[<|>\n" [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
 
     [<Fact>]
-    let emptyEol () =
-        let text = Text.mkText "[[\n"
-        checkSnapshot [ (parsePartialElement text 0 2) ] [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let emptyNonEol () =
-        let text = Text.mkText "[[ "
-        checkSnapshot [ (parsePartialElement text 0 2) ] [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
+    let emptyNonEol () = checkPartialElement "[[<|> " [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
 
     [<Fact>]
     let someEof () =
-        let text = Text.mkText "[[t"
-
-        checkSnapshot [ (parsePartialElement text 0 2) ] [
-            "WL (0,0)-(1,0): dest=t @ (0,2)-(1,0); heading=∅"
-        ]
+        checkPartialElement "[[<|>t" [ "WL (0,0)-(1,0): dest=t @ (0,2)-(1,0); heading=∅" ]
 
     [<Fact>]
     let someEol () =
-        let text = Text.mkText "[[to\n"
-
-        checkSnapshot [ (parsePartialElement text 0 2) ] [
-            "WL (0,0)-(0,4): dest=to @ (0,2)-(0,4); heading=∅"
-        ]
+        checkPartialElement "[[<|>to\n" [ "WL (0,0)-(0,4): dest=to @ (0,2)-(0,4); heading=∅" ]
 
     [<Fact>]
     let someWs () =
-        let text = Text.mkText "[[t "
-
-        checkSnapshot [ (parsePartialElement text 0 2) ] [
-            "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅"
-        ]
+        checkPartialElement "[[<|>t " [ "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅" ]
 
     [<Fact>]
     let someAndTextAfter () =
-        let text = Text.mkText "[[t other"
-
-        checkSnapshot [ (parsePartialElement text 0 2) ] [
-            "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅"
-        ]
+        checkPartialElement "[[<|>t other" [ "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅" ]
 
     [<Fact>]
     let emptyHeading () =
-        let text = Text.mkText "[[#"
-
-        checkSnapshot [ (parsePartialElement text 0 3) ] [
-            "WL (0,0)-(1,0): dest=∅; heading= @ (0,3)-(1,0)"
-        ]
+        checkPartialElement "[[#<|>" [ "WL (0,0)-(1,0): dest=∅; heading= @ (0,3)-(1,0)" ]
 
     [<Fact>]
     let nonEmptyHeading () =
-        let text = Text.mkText "[[#hea] "
-
-        checkSnapshot [ (parsePartialElement text 0 3) ] [
-            "WL (0,0)-(0,7): dest=∅; heading=hea @ (0,3)-(0,6)"
-        ]
+        checkPartialElement "[[#<|>hea] " [ "WL (0,0)-(0,7): dest=∅; heading=hea @ (0,3)-(0,6)" ]
 
 module PartialElementReference =
-    let checkSnapshot els (expected: list<string>) =
-        let lines = Seq.map (fun x -> x.ToString().Lines()) els |> Array.concat
-        lines.ShouldMatchInlineSnapshot(expected)
+    [<Fact>]
+    let empty () = checkPartialElement "<|>" []
 
     [<Fact>]
-    let empty () =
-        let text = Text.mkText ""
-        Assert.Equal(None, tryParsePartialElement text 0 0)
+    let emptyEof () = checkPartialElement "[<|>" [ "RL (0,0)-(1,0): label=∅" ]
 
     [<Fact>]
-    let emptyEof () =
-        let text = Text.mkText "["
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(1,0): label=∅" ]
+    let emptyEol () = checkPartialElement "[<|>\n" [ "RL (0,0)-(0,1): label=∅" ]
 
     [<Fact>]
-    let emptyEol () =
-        let text = Text.mkText "[\n"
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(0,1): label=∅" ]
-
-    [<Fact>]
-    let emptyNonEol () =
-        let text = Text.mkText "[ "
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(0,1): label=∅" ]
+    let emptyNonEol () = checkPartialElement "[<|> " [ "RL (0,0)-(0,1): label=∅" ]
 
     [<Fact>]
     let someEof () =
-        let text = Text.mkText "[t"
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(1,0): label=t @ (0,1)-(1,0)" ]
+        checkPartialElement "[<|>t" [ "RL (0,0)-(1,0): label=t @ (0,1)-(1,0)" ]
 
     [<Fact>]
     let someEol () =
-        let text = Text.mkText "[t\n"
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+        checkPartialElement "[<|>t\n" [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
 
     [<Fact>]
     let someWs () =
-        let text = Text.mkText "[t "
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+        checkPartialElement "[<|>t " [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
 
     [<Fact>]
     let someAndTextAfter () =
-        let text = Text.mkText "[t other"
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+        checkPartialElement "[<|>t other" [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
 
     [<Fact>]
-    let emptyBrackets () =
-        let text = Text.mkText "[]"
-        checkSnapshot [ (parsePartialElement text 0 1) ] [ "RL (0,0)-(1,0): label=∅" ]
+    let emptyBrackets () = checkPartialElement "[<|>]" [ "RL (0,0)-(1,0): label=∅" ]
 
     [<Fact>]
-    let partialReference () =
-        let text = Text.mkText "[l]["
-        checkSnapshot [ (parsePartialElement text 0 4) ] [ "RL (0,3)-(1,0): label=∅" ]
+    let partialReference () = checkPartialElement "[l][<|>" [ "RL (0,3)-(1,0): label=∅" ]
 
 module PartialElementInline =
-    let checkSnapshot els (expected: list<string>) =
-        let lines = Seq.map (fun x -> x.ToString().Lines()) els |> Array.concat
-        lines.ShouldMatchInlineSnapshot(expected)
-
     [<Fact>]
-    let empty () =
-        let text = Text.mkText ""
-        Assert.Equal(None, tryParsePartialElement text 0 0)
+    let empty () = checkPartialElement "<|>" []
 
     [<Fact>]
     let emptyEof () =
-        let text = Text.mkText "("
-
-        checkSnapshot [ parsePartialElement text 0 1 ] [
-            "IL (0,0)-(1,0): text=∅; path=∅; anchor=∅"
-        ]
+        checkPartialElement "(<|>" [ "IL (0,0)-(1,0): text=∅; path=∅; anchor=∅" ]
 
     [<Fact>]
     let emptyEol () =
-        let text = Text.mkText "(\n"
-
-        checkSnapshot [ parsePartialElement text 0 1 ] [
-            "IL (0,0)-(0,1): text=∅; path=∅; anchor=∅"
-        ]
+        checkPartialElement "(<|>\n" [ "IL (0,0)-(0,1): text=∅; path=∅; anchor=∅" ]
 
     [<Fact>]
     let emptyLinkEof () =
-        let text = Text.mkText "]("
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,1)-(1,0): text=∅; path=∅; anchor=∅"
-        ]
+        checkPartialElement "](<|>" [ "IL (0,1)-(1,0): text=∅; path=∅; anchor=∅" ]
 
     [<Fact>]
     let emptyLinkEol () =
-        let text = Text.mkText "](\n"
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅"
-        ]
+        checkPartialElement "](<|>\n" [ "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅" ]
 
     [<Fact>]
     let emptyNonEol () =
-        let text = Text.mkText "]( "
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅"
-        ]
+        checkPartialElement "](<|> " [ "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅" ]
 
     [<Fact>]
-    let emptyNonEolFurther () =
-        let text = Text.mkText "]( "
-        Assert.Equal(None, tryParsePartialElement text 0 3)
+    let emptyNonEolFurther () = checkPartialElement "]( <|>" []
 
     [<Fact>]
     let someEol () =
-        let text = Text.mkText "](t"
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,1)-(1,0): text=∅; path=t @ (0,2)-(1,0); anchor=∅"
-        ]
+        checkPartialElement "](<|>t" [ "IL (0,1)-(1,0): text=∅; path=t @ (0,2)-(1,0); anchor=∅" ]
 
     [<Fact>]
     let someWs () =
-        let text = Text.mkText "](t "
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅"
-        ]
+        checkPartialElement "](<|>t " [ "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅" ]
 
     [<Fact>]
     let someAndTextAfter () =
-        let text = Text.mkText "](t other"
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
+        checkPartialElement "](<|>t other" [
             "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅"
         ]
 
     [<Fact>]
     let someAndTextBeforeAfter () =
-        //                      01234567890
-        let text = Text.mkText "before](t other"
-
-        checkSnapshot [ parsePartialElement text 0 8 ] [
+        checkPartialElement "before](<|>t other" [
             "IL (0,7)-(0,9): text=∅; path=t @ (0,8)-(0,9); anchor=∅"
         ]
 
     [<Fact>]
     let emptyBrackets () =
-        let text = Text.mkText "]()\n"
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,1)-(0,3): text=∅; path=∅; anchor=∅"
-        ]
+        checkPartialElement "](<|>)\n" [ "IL (0,1)-(0,3): text=∅; path=∅; anchor=∅" ]
 
     [<Fact>]
     let bracketsAndOpenParen () =
-        let text = Text.mkText "[]("
-
-        checkSnapshot [ parsePartialElement text 0 3 ] [
-            "IL (0,0)-(1,0): text= @ (0,1)-(0,1); path=∅; anchor=∅"
-        ]
+        checkPartialElement "[](<|>" [ "IL (0,0)-(1,0): text= @ (0,1)-(0,1); path=∅; anchor=∅" ]
 
     [<Fact>]
     let bracketsWithTextAndOpenParen () =
-        let text = Text.mkText "[b]("
-
-        checkSnapshot [ parsePartialElement text 0 4 ] [
-            "IL (0,0)-(1,0): text=b @ (0,1)-(0,2); path=∅; anchor=∅"
-        ]
+        checkPartialElement "[b](<|>" [ "IL (0,0)-(1,0): text=b @ (0,1)-(0,2); path=∅; anchor=∅" ]
 
     [<Fact>]
     let bracketsWithSpacedTextAndOpenParen () =
-        let text = Text.mkText "[a b](c"
-
-        checkSnapshot [ parsePartialElement text 0 7 ] [
+        checkPartialElement "[a b](c<|>" [
             "IL (0,0)-(1,0): text=a b @ (0,1)-(0,4); path=c @ (0,6)-(1,0); anchor=∅"
         ]
 
     [<Fact>]
     let anchor1 () =
-        let text = Text.mkText "](t# other"
-
-        checkSnapshot [
-            parsePartialElement text 0 2
-            parsePartialElement text 0 3
-            parsePartialElement text 0 4
-        ] [
-            "IL (0,1)-(0,4): text=∅; path=t @ (0,2)-(0,3); anchor= @ (0,4)-(0,4)"
-            "IL (0,1)-(0,4): text=∅; path=t @ (0,2)-(0,3); anchor= @ (0,4)-(0,4)"
+        let expected = [
             "IL (0,1)-(0,4): text=∅; path=t @ (0,2)-(0,3); anchor= @ (0,4)-(0,4)"
         ]
+
+        checkPartialElement "](<|>t# other" expected
+        checkPartialElement "](t<|># other" expected
+        checkPartialElement "](t#<|> other" expected
 
     [<Fact>]
     let anchor2 () =
-        let text = Text.mkText "](#a other"
-
-        checkSnapshot [ parsePartialElement text 0 3 ] [
+        checkPartialElement "](#<|>a other" [
             "IL (0,1)-(0,4): text=∅; path=∅; anchor=a @ (0,3)-(0,4)"
         ]
 
-        Assert.Equal(None, tryParsePartialElement text 0 5)
+        checkPartialElement "](#a <|>other" []
 
     [<Fact>]
-    let anchor3 () =
-        let text = Text.mkText "(#a )"
-        Assert.Equal(None, tryParsePartialElement text 0 4)
+    let anchor3 () = checkPartialElement "(#a <|>)" []
 
     [<Fact>]
     let anchor4 () =
-        let text = Text.mkText "](#a)"
-
-        checkSnapshot [ parsePartialElement text 0 4 ] [
-            "IL (0,1)-(1,0): text=∅; path=∅; anchor=a @ (0,3)-(0,4)"
-        ]
+        checkPartialElement "](#a<|>)" [ "IL (0,1)-(1,0): text=∅; path=∅; anchor=a @ (0,3)-(0,4)" ]
 
     [<Fact>]
     let anchor5 () =
-        //                      012345678
-        let text = Text.mkText "](doc.md#"
-
-        checkSnapshot [ parsePartialElement text 0 9 ] [
+        checkPartialElement "](doc.md#<|>" [
             "IL (0,1)-(1,0): text=∅; path=doc.md @ (0,2)-(0,8); anchor= @ (0,9)-(1,0)"
         ]
 
     [<Fact>]
     let anchor6 () =
-        let text = Text.mkText "(# "
-
-        checkSnapshot [ parsePartialElement text 0 2 ] [
-            "IL (0,0)-(0,2): text=∅; path=∅; anchor= @ (0,2)-(0,2)"
-        ]
+        checkPartialElement "(#<|> " [ "IL (0,0)-(0,2): text=∅; path=∅; anchor= @ (0,2)-(0,2)" ]
 
 module PartialElementTag =
-    let checkSnapshot els (expected: list<string>) =
-        let lines = Seq.map (fun x -> x.ToString().Lines()) els |> Array.concat
-        lines.ShouldMatchInlineSnapshot(expected)
+    [<Fact>]
+    let opening1 () = checkPartialElement "#<|>" [ "TO: cursorPos=(0,1)" ]
 
     [<Fact>]
-    let opening1 () =
-        let text = Text.mkText "#"
-        checkSnapshot [ parsePartialElement text 0 1 ] [ "TO: cursorPos=(0,1)" ]
+    let opening2 () = checkPartialElement "#<|> " [ "TO: cursorPos=(0,1)" ]
 
     [<Fact>]
-    let opening2 () =
-        let text = Text.mkText "# "
-        checkSnapshot [ parsePartialElement text 0 1 ] [ "TO: cursorPos=(0,1)" ]
-
-    [<Fact>]
-    let opening3 () =
-        let text = Text.mkText "## "
-        checkSnapshot [ parsePartialElement text 0 2 ] [ "TO: cursorPos=(0,2)" ]
+    let opening3 () = checkPartialElement "##<|> " [ "TO: cursorPos=(0,2)" ]
 
     [<Fact>]
     let opening4 () =
         // This one is arguably where we may want to NOT suggest any completion.
         // IOW we may require that a hash sign is preceded with a punctuation or
         // a whitespace char.
-        //                      01234567
-        let text = Text.mkText "hello# "
-        checkSnapshot [ parsePartialElement text 0 6 ] [ "TO: cursorPos=(0,6)" ]
+        checkPartialElement "hello#<|> " [ "TO: cursorPos=(0,6)" ]
 
 
 module Candidates =

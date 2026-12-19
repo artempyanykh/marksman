@@ -210,6 +210,9 @@ module UnfinishedTag =
         // a whitespace char.
         checkUnfinished "hello#<|> " [ "Tag \"\" (0,6)-(0,6) …" ]
 
+    [<Fact>]
+    let noOpeningAtLineStartBeforeTrailingHash () = checkUnfinished "<|>ab #" []
+
 
 module Candidates =
     /// Checks the completions offered in `doc` with the cursor at `<|>` in `markedSnippet`.

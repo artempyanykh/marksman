@@ -169,9 +169,10 @@ module PartialElement =
 
     let tagOpeningInLine (line: Line) (pos: Position) : option<PartialElement> =
         let potentialHash =
-            (Line.toCursorAt pos line >>= Cursor.backward)
+            match Line.toCursorAt pos line with
+            | Some cursor -> Cursor.backward cursor
             // The cursor can be at EOF, so check the end of line
-            |> Option.orElseWith (fun () -> Line.endCursor line)
+            | None -> Line.endCursor line
             |> Option.map Cursor.char
 
         match potentialHash with

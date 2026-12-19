@@ -1,8 +1,10 @@
 module Marksman.TocTests
 
+open Ionide.LanguageServerProtocol.Types
 open Xunit
 
 open Marksman.Helpers
+open Marksman.Misc
 open Marksman.Toc
 open Marksman.Doc
 open Marksman.Config
@@ -61,7 +63,7 @@ module CreateToc =
         let doc = FakeDoc.Mk [| "# T1"; "## T2" |]
 
         let titles =
-            TableOfContents.mk includeAllLevels (Doc.index doc) |> Option.get
+            TableOfContents.mk includeAllLevels (Doc.cst doc) |> Option.get
 
         let expected = { entries = [| Entry.Mk(1, "T1"); Entry.Mk(2, "T2") |] }
 
@@ -81,7 +83,7 @@ module CreateToc =
             |]
 
         let titles =
-            TableOfContents.mk includeAllLevels (Doc.index doc) |> Option.get
+            TableOfContents.mk includeAllLevels (Doc.cst doc) |> Option.get
 
         let expected = { entries = [| Entry.Mk(1, "T1"); Entry.Mk(2, "T2") |] }
 
@@ -105,7 +107,7 @@ module InsertToc =
         let doc = FakeDoc.Mk [| "# T1"; "## T2" |]
 
         let insertion = TableOfContents.insertionPoint doc
-        let firstTitleRange = Array.head((Doc.index doc).titles).range
+        let firstTitleRange = (Doc.title doc |> Option.get).range
 
         Assert.Equal(insertion, After firstTitleRange)
 
@@ -124,9 +126,7 @@ module InsertToc =
 
 
         let insertion = TableOfContents.insertionPoint doc
-        let yamlRange = Option.get((Doc.index doc).yamlFrontMatter).range
-
-        Assert.Equal(insertion, After yamlRange)
+        Assert.Equal(insertion, After(Range.Mk(0, 0, 3, 3)))
 
     [<Fact>]
     let insert_afterFirstTitle_withYaml () =
@@ -143,7 +143,7 @@ module InsertToc =
 
 
         let insertion = TableOfContents.insertionPoint doc
-        let firstTitleRange = Array.head((Doc.index doc).titles).range
+        let firstTitleRange = (Doc.title doc |> Option.get).range
 
         Assert.Equal(insertion, After firstTitleRange)
 
@@ -154,7 +154,7 @@ module RenderToc =
         let doc = FakeDoc.Mk [| "# T1"; "## T2"; "### T3"; "## T4"; "### T5" |]
 
         let titles =
-            TableOfContents.mk includeAllLevels (Doc.index doc)
+            TableOfContents.mk includeAllLevels (Doc.cst doc)
             |> Option.get
             |> TableOfContents.render
 
@@ -177,7 +177,7 @@ module RenderToc =
         let doc = FakeDoc.Mk [| "# T1"; "## T2"; "### T3"; "#### T4" |]
 
         let titles =
-            TableOfContents.mk [| 2; 3 |] (Doc.index doc)
+            TableOfContents.mk [| 2; 3 |] (Doc.cst doc)
             |> Option.get
             |> TableOfContents.render
 

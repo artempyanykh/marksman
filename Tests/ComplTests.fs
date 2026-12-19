@@ -278,6 +278,13 @@ module Candidates =
         checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "[[foo]]<|> and" []
 
     [<Fact>]
+    let noHeadingThatCannotBeLinkedTo () =
+        let doc =
+            FakeDoc.Mk(path = "doc.md", contentLines = [| "# Doc"; "## !!!"; "## Sub"; "[[#" |])
+
+        checkCandidates (FakeFolder.Mk([ doc ])) doc "[[#<|>" [ "(3,0)-(4,0): [[#Sub]] / [[#Sub]]" ]
+
+    [<Fact>]
     let noDupsOnAchor_crossFile () =
         checkCandidates globalFolder globalDoc2 "[[h1#<|>" [ "(1,0)-(1,5): [[h1#H2]] / [[h1#H2]]" ]
 

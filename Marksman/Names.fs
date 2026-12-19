@@ -8,7 +8,6 @@ type UrlEncoded = UrlEncoded of string
 
 module UrlEncoded =
     let mkUnchecked = UrlEncoded
-    let encode (str: string) = UrlEncoded(str.UrlEncode())
 
     let decode (UrlEncoded str) = str.UrlDecode()
     let raw (UrlEncoded str) = str
@@ -23,9 +22,6 @@ module WikiEncoded =
     let encodeAsString (str: string) : string = encode str |> raw
 
 type FolderId = UriWith<RootPath>
-
-module FolderId =
-    let ofUri uri = UriWith.mkRoot uri
 
 [<Struct>]
 [<StructuredFormatDisplay("{ShortFormat}")>]
@@ -100,11 +96,7 @@ module InternName =
         else
             None
 
-    let name { name = name } = name
-
     let slug { name = name } = Slug.ofString name
-
-    let src { src = src } = src
 
     let tryAsPath ({ src = src; name = name }: InternName) =
         if Uri.IsWellFormedUriString(name, UriKind.Absolute) then
@@ -137,10 +129,6 @@ module InternName =
             with
             | :? UriFormatException
             | :? InvalidOperationException -> None
-
-    let asPath name =
-        tryAsPath name
-        |> Option.defaultWith (fun () -> failwith $"Can't convert InternName {name} to a path")
 
 /// Names by which references can address a document. A reference depends on
 /// every alias through which a matching document could become visible.

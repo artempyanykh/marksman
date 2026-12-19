@@ -1,7 +1,5 @@
 module Marksman.Index
 
-open Ionide.LanguageServerProtocol.Types
-
 open Marksman.Cst
 open Marksman.Misc
 
@@ -74,13 +72,3 @@ module Index =
         |> Seq.filter (fun { data = ld } -> pred (MdLinkDef.normalizedLabel ld))
 
     let headings index = index.headings
-
-    let linkAtPos (pos: Position) index =
-        let matching el =
-            let range = Node.range el
-            range.Start <= pos && pos < range.End
-
-        let fromWiki () = Array.tryFind matching index.wikiLinks |> Option.map WL
-        let fromMd () = Array.tryFind matching index.mdLinks |> Option.map ML
-
-        fromWiki () |> Option.orElseWith fromMd

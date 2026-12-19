@@ -820,7 +820,7 @@ type MarksmanServer(client: MarksmanClient) =
                 monad' {
                     let! folder, srcDoc = State.tryFindFolderAndDoc docUri state
 
-                    let! atPos = Doc.index srcDoc |> Index.linkAtPos par.Position
+                    let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
                     let refs = Dest.tryResolveElement folder srcDoc atPos
 
                     let locs =
@@ -847,7 +847,7 @@ type MarksmanServer(client: MarksmanClient) =
                 monad {
                     let! folder, srcDoc = State.tryFindFolderAndDoc docUri state
 
-                    let! atPos = Doc.index srcDoc |> Index.linkAtPos par.Position
+                    let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
                     // NOTE: Due to ambiguity there may be several sources for hover. Since hover
                     // request requires a single result we return the first. When links are not
                     // ambiguous this is OK, otherwise the author is to blame for ambiguity anyway.

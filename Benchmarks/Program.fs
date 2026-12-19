@@ -51,8 +51,7 @@ type ReferenceResolution() =
             Folder.tryFindDocByRelPath (RelPath "doc1.md") this.Folder
             |> Option.get
 
-        let link =
-            Doc.index doc |> Index.linkAtPos (Position.Mk(1, 3)) |> Option.get
+        let link = Doc.cst doc |> Cst.linkAtPos (Position.Mk(1, 3)) |> Option.get
 
         let refs = Dest.tryResolveElement this.Folder doc link |> Seq.toArray
         refs |> ignore

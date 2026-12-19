@@ -99,7 +99,6 @@ type Dest =
     | Doc of FileLink
     | Heading of DocLink * Cst.Node<Cst.Heading>
     | LinkDef of Doc * Cst.Node<Cst.MdLinkDef>
-    | Tag of Doc * Cst.Node<Cst.Tag>
 
 module Dest =
     let doc: Dest -> Doc =
@@ -107,7 +106,6 @@ module Dest =
         | Dest.Doc { doc = doc }
         | Dest.LinkDef(doc, _) -> doc
         | Dest.Heading(docLink, _) -> DocLink.doc docLink
-        | Dest.Tag(doc, _) -> doc
 
     let range: Dest -> Range =
         function
@@ -117,14 +115,12 @@ module Dest =
             |> Option.defaultWith (Doc.text doc).FullRange
         | Dest.Heading(_, heading) -> heading.range
         | Dest.LinkDef(_, linkDef) -> linkDef.range
-        | Dest.Tag(_, tag) -> tag.range
 
     let scope: Dest -> Range =
         function
         | Dest.Doc { doc = doc } -> (Doc.text doc).FullRange()
         | Dest.Heading(_, heading) -> heading.data.scope
         | Dest.LinkDef(_, linkDef) -> linkDef.range
-        | Dest.Tag(_, tag) -> tag.range
 
     let uri (ref: Dest) : DocumentUri = doc ref |> Doc.uri
 

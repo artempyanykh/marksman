@@ -256,84 +256,129 @@ module PartialElement =
     let inText (text: Text) (pos: Position) : option<PartialElement> =
         Line.ofPos text pos |> Option.bind (fun l -> inLine l pos)
 
-type Completable =
-    | E of Element
-    | PE of PartialElement
-
-module Completable =
-    let isPartial =
-        function
-        | E _ -> false
-        | PE _ -> true
-
-type Prompt =
+/// What the cursor is completing, with what has been typed of it so far.
+type Slot =
     | WikiDoc of input: string
-    | WikiHeadingInSrcDoc of input: string
-    | WikiHeadingInOtherDoc of destPart: string * headingPart: string
+    | WikiHeading of doc: option<string> * input: string
     | Reference of input: string
-    | InlineDoc of input: string
-    | InlineAnchorInSrcDoc of input: string
-    | InlineAnchorInOtherDoc of pathPart: string * anchorPart: string
+    | InlinePath of input: string
+    | InlineAnchor of path: option<string> * input: string
     | Tag of input: string
 
-module Prompt =
-    let ofCompletable (pos: Position) (compl: Completable) : option<Prompt> =
-        let elementRange =
-            match compl with
-            | E el -> Element.range el
-            | PE pel -> PartialElement.range pel
+/// Where a completion goes. A candidate is turned into text for the slot, and the edit
+/// replaces `range` with that text put between `before` and `after`.
+type Site = { slot: Slot; range: Range; before: string; after: string }
 
-        if not (elementRange.ContainsInclusive(pos)) then
-            None
-        else
-            match compl with
-            // No completion
-            | E(H _)
-            | E(MLD _)
-            | E(YML _) -> None
-            // Wiki link
-            | E(WL { data = { doc = doc; heading = None } }) ->
-                Some(WikiDoc(Node.textOpt doc String.Empty))
-            | E(WL { data = { doc = None; heading = Some heading } }) ->
-                Some(WikiHeadingInSrcDoc heading.text)
-            | E(WL { data = { doc = Some doc; heading = Some heading } }) ->
-                if doc.range.ContainsInclusive(pos) then
-                    Some(WikiDoc doc.text)
+module Site =
+    /// In a finished link or tag only the slot under the cursor is replaced.
+    let ofElement (pos: Position) (element: Element) : option<Site> =
+        let only slot range = Some { slot = slot; range = range; before = ""; after = "" }
+
+        let rangeOrCursor node =
+            node
+            |> Option.map Node.range
+            |> Option.defaultValue (Range.Mk(pos, pos))
+
+        match element with
+        | WL { data = { doc = doc; heading = None } } ->
+            only (WikiDoc(Node.textOpt doc String.Empty)) (rangeOrCursor doc)
+        | WL { data = { doc = None; heading = Some heading } } ->
+            // The `#` char that precedes the heading is replaced with it
+            only (WikiHeading(None, heading.text)) {
+                heading.range with
+                    Start = heading.range.Start.PrevChar(1)
+            }
+        | WL { data = { doc = Some doc; heading = Some heading } } ->
+            if doc.range.ContainsInclusive(pos) then
+                only (WikiDoc doc.text) doc.range
+            else
+                only
+                    (WikiHeading(Some doc.text, heading.text))
+                    (Range.Mk(doc.range.Start, heading.range.End))
+        | ML { data = MdLink.RF(_, label) }
+        | ML { data = MdLink.RC label }
+        | ML { data = MdLink.RS label } -> only (Reference label.text) label.range
+        | ML { data = MdLink.IL(_, url, _) } ->
+            let path, anchor =
+                match url |> Option.map Url.ofUrlNode with
+                | Some url -> url.url, url.anchor
+                | None -> None, None
+
+            match path, anchor with
+            | path, None -> only (InlinePath(Node.textOpt path String.Empty)) (rangeOrCursor path)
+            | None, Some anchor -> only (InlineAnchor(None, anchor.text)) anchor.range
+            | Some path, Some anchor ->
+                if path.range.ContainsInclusive(pos) then
+                    only (InlinePath path.text) path.range
                 else
-                    Some(WikiHeadingInOtherDoc(doc.text, heading.text))
-            // Markdown link
-            | E(ML { data = MdLink.RF(_, label) })
-            | E(ML { data = MdLink.RC label })
-            | E(ML { data = MdLink.RS label }) -> Some(Reference label.text)
-            | E(ML { data = MdLink.IL(_, None, _); range = _range }) -> Some(InlineDoc String.Empty)
-            | E(ML { data = MdLink.IL(_, Some url, _) }) ->
-                match Url.ofUrlNode url with
-                | { url = path; anchor = None } -> Some(InlineDoc(Node.textOpt path String.Empty))
-                | { url = None; anchor = Some anchor } -> Some(InlineAnchorInSrcDoc anchor.text)
-                | { url = Some path; anchor = Some anchor } ->
-                    if path.range.ContainsInclusive(pos) then
-                        Some(InlineDoc path.text)
-                    else
-                        Some(InlineAnchorInOtherDoc(path.text, anchor.text))
-            // Partial wiki link
-            | PE(PartialElement.WikiLink(doc, None, _)) ->
-                Some(WikiDoc(Node.textOpt doc String.Empty))
-            | PE(PartialElement.WikiLink(None, heading, _)) ->
-                Some(WikiHeadingInSrcDoc(Node.textOpt heading String.Empty))
-            | PE(PartialElement.WikiLink(Some dest, Some heading, _)) ->
-                Some(WikiHeadingInOtherDoc(dest.text, heading.text))
-            // Partial markdown link
-            | PE(PartialElement.InlineLink(_, path, None, _)) ->
-                Some(InlineDoc(Node.textOpt path String.Empty))
-            | PE(PartialElement.InlineLink(_, None, anchor, _)) ->
-                Some(InlineAnchorInSrcDoc(Node.textOpt anchor String.Empty))
-            | PE(PartialElement.InlineLink(_, Some path, Some anchor, _)) ->
-                Some(InlineAnchorInOtherDoc(path.text, anchor.text))
-            | PE(PartialElement.ReferenceLink(label, _)) ->
-                Some(Reference(Node.textOpt label String.Empty))
-            // Tags
-            | E(T { data = { name = name } }) -> Some(Tag name.text)
-            | PE(PartialElement.Tag(name, _)) -> Some(Tag(Node.textOpt name String.Empty))
+                    only
+                        (InlineAnchor(Some path.text, anchor.text))
+                        (Range.Mk(path.range.Start, anchor.range.End))
+        | T { data = { name = name } } -> only (Tag name.text) name.range
+        | H _
+        | MLD _
+        | YML _ -> None
+
+    /// A link that is still being typed is replaced whole: its opening is written again
+    /// before the completed slot and the closing it lacks comes after.
+    let ofUnfinished (element: PartialElement) : option<Site> =
+        let whole slot before after =
+            Some {
+                slot = slot
+                range = PartialElement.range element
+                before = before
+                after = after
+            }
+
+        match element with
+        | PartialElement.WikiLink(doc, None, _) ->
+            whole (WikiDoc(Node.textOpt doc String.Empty)) "[[" "]]"
+        | PartialElement.WikiLink(doc, Some heading, _) ->
+            whole (WikiHeading(doc |> Option.map Node.text, heading.text)) "[[" "]]"
+        | PartialElement.ReferenceLink(label, _) ->
+            whole (Reference(Node.textOpt label String.Empty)) "[" "]"
+        // Without the text part in brackets a parenthesis is unlikely to start a link
+        | PartialElement.InlineLink(None, _, _, _) -> None
+        | PartialElement.InlineLink(Some text, path, None, _) ->
+            whole (InlinePath(Node.textOpt path String.Empty)) $"[{text.text}](" ")"
+        | PartialElement.InlineLink(Some text, None, Some anchor, _) ->
+            whole (InlineAnchor(None, anchor.text)) $"[{text.text}](#" ")"
+        | PartialElement.InlineLink(Some text, Some path, Some anchor, _) ->
+            whole (InlineAnchor(Some path.text, anchor.text)) $"[{text.text}](" ")"
+        | PartialElement.Tag(name, range) ->
+            Some {
+                slot = Tag(Node.textOpt name String.Empty)
+                range = range
+                before = ""
+                after = ""
+            }
+
+    /// Finished elements come from the syntax tree; elements being typed don't parse and
+    /// are found by scanning the line. An unfinished link wins over a tag because `[[#f`
+    /// contains what parses as the tag `#f`.
+    let atPos (doc: Doc) (pos: Position) : option<Site> =
+        let cst = Doc.cst doc
+        let line = Line.ofPos (Doc.text doc) pos
+
+        let finishedTag () =
+            Cst.elements cst
+            // Inclusive because we want to cover cases when the cursor is right after the tag's end
+            |> Array.tryFind (function
+                | T { data = { name = name } } -> (Node.range name).ContainsInclusive(pos)
+                | _ -> false)
+            |> Option.bind (ofElement pos)
+
+        let tagOpening () =
+            line
+            |> Option.bind (fun line -> PartialElement.tagOpeningInLine line pos)
+            |> Option.bind ofUnfinished
+
+        match Cst.linkAtPos pos cst with
+        | Some link -> ofElement pos link
+        | None ->
+            match line |> Option.bind (fun line -> PartialElement.linkInLine line pos) with
+            | Some link -> ofUnfinished link
+            | None -> finishedTag () |> Option.orElseWith tagOpening
 
 module CompletionHelpers =
     let wikiTargetLink (config: Config) (doc: Doc) : WikiDest =
@@ -351,337 +396,6 @@ module CompletionHelpers =
 
             WPath(ExactAbs(RootedRelPath.mk (Doc.rootPath doc) (Rel relPath)))
 
-module Completions =
-    let wikiDoc
-        (config: Config)
-        (pos: Position)
-        (compl: Completable)
-        (doc: Doc)
-        : option<CompletionItem> =
-        let targetName = (Doc.name doc)
-        let targetLink = CompletionHelpers.wikiTargetLink config doc
-
-        match compl with
-        | E(WL { data = { doc = input; heading = heading }; range = range })
-        | PE(PartialElement.WikiLink(input, heading, range)) ->
-            let inputRange =
-                input
-                |> Option.map Node.range
-                |> Option.defaultValue (Range.Mk(pos, pos))
-
-            match heading with
-            | None ->
-                let newText =
-                    WikiLink.render
-                        (WikiDest.encode targetLink |> Some)
-                        None
-                        (Completable.isPartial compl)
-
-                let filterText =
-                    WikiLink.render
-                        (targetName |> WikiEncoded.mkUnchecked |> Some)
-                        None
-                        (Completable.isPartial compl)
-
-                let range = if Completable.isPartial compl then range else inputRange
-                let textEdit = { Range = range; NewText = newText }
-
-                Some {
-                    CompletionItem.Create(targetName) with
-                        Detail = Some(Doc.pathFromRoot doc |> RelPath.toSystem)
-                        TextEdit = Some(U2.C1 textEdit)
-                        FilterText = Some filterText
-                        Kind = Some CompletionItemKind.Reference
-                }
-            | Some _ ->
-                let newText = targetLink
-                let range = inputRange
-
-                let textEdit = {
-                    Range = range
-                    NewText = WikiEncoded.raw (WikiDest.encode newText)
-                }
-
-                Some {
-                    CompletionItem.Create(targetName) with
-                        Detail = Some(Doc.pathFromRoot doc |> RelPath.toSystem)
-                        TextEdit = Some(U2.C1 textEdit)
-                        FilterText = Some targetName
-                        Kind = Some CompletionItemKind.Reference
-                }
-        | _ -> None
-
-    let wikiHeadingInSrcDoc
-        (_style: ComplWikiStyle)
-        (_pos: Position)
-        (compl: Completable)
-        (completionHeading: string)
-        : option<CompletionItem> =
-        match compl with
-        | E(WL { data = { doc = None; heading = Some input }; range = range })
-        | PE(PartialElement.WikiLink(None, Some input, range)) ->
-            let newText =
-                WikiLink.render
-                    None
-                    (completionHeading |> WikiEncoded.encode |> Some)
-                    (Completable.isPartial compl)
-
-            let range =
-                if Completable.isPartial compl then
-                    range
-                else
-                    // We need to include the `#` char that precedes the input
-                    { input.range with Start = input.range.Start.PrevChar(1) }
-
-            let textEdit = { Range = range; NewText = newText }
-
-            Some {
-                CompletionItem.Create(completionHeading) with
-                    TextEdit = Some(U2.C1 textEdit)
-                    FilterText = Some newText
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | _ -> None
-
-    let wikiHeadingInOtherDoc
-        (config: Config)
-        (_pos: Position)
-        (compl: Completable)
-        (doc: Doc, heading: string)
-        : option<CompletionItem> =
-        let label = $"{Doc.name doc} / {heading}"
-
-        match compl with
-        | E(WL {
-                   data = { doc = Some destPart; heading = Some headingPart }
-                   range = range
-               })
-        | PE(PartialElement.WikiLink(Some destPart, Some headingPart, range)) ->
-            let targetLink = CompletionHelpers.wikiTargetLink config doc
-
-            let newText =
-                WikiLink.render
-                    (targetLink |> WikiDest.encode |> Some)
-                    (WikiEncoded.encode heading |> Some)
-                    (Completable.isPartial compl)
-
-
-            let filterText =
-                WikiLink.render
-                    (destPart.data |> Some)
-                    (heading |> WikiEncoded.mkUnchecked |> Some)
-                    (Completable.isPartial compl)
-
-            let range =
-                if Completable.isPartial compl then
-                    range
-                else
-                    Range.Mk(destPart.range.Start, headingPart.range.End)
-
-            let textEdit = { Range = range; NewText = newText }
-
-            Some {
-                CompletionItem.Create(label) with
-                    Detail = Some(Doc.pathFromRoot doc |> RelPath.toSystem)
-                    TextEdit = Some(U2.C1 textEdit)
-                    FilterText = Some filterText
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | _ -> None
-
-    let reference (pos: Position) (compl: Completable) (def: MdLinkDef) : option<CompletionItem> =
-        let data =
-            match compl with
-            | E(ML { data = MdLink.RF(_, label); range = range })
-            | E(ML { data = MdLink.RC label; range = range })
-            | E(ML { data = MdLink.RS label; range = range }) -> Some(Some label, range)
-            | PE(PartialElement.ReferenceLink(label, range)) -> Some(label, range)
-            | _ -> None
-
-        match data with
-        | None -> None
-        | Some(label, range) ->
-            let labelRange =
-                label
-                |> Option.map Node.range
-                |> Option.defaultValue (Range.Mk(pos, pos))
-
-            let range = if Completable.isPartial compl then range else labelRange
-            let linkDefLabel = MdLinkDef.labelContent def
-
-            let newText =
-                if Completable.isPartial compl then
-                    $"[{linkDefLabel}]"
-                else
-                    linkDefLabel
-
-            let textEdit = { Range = range; NewText = newText }
-
-            Some {
-                CompletionItem.Create(linkDefLabel) with
-                    Detail = MdLinkDef.titleContent def
-                    Documentation = MdLinkDef.urlContent def |> U2.C1 |> Some
-                    TextEdit = Some(U2.C1 textEdit)
-                    FilterText = Some newText
-                    Kind = Some CompletionItemKind.Reference
-            }
-
-    let inlineDoc (pos: Position) (compl: Completable) (doc: Doc) : option<CompletionItem> =
-        let targetPath = (Doc.pathFromRoot doc) |> RelPath.toSystem
-        let targetPathEncoded = targetPath.AbsPathUrlEncode()
-
-        let detail =
-            Some(Doc.name doc) |> Option.filter (fun x -> x <> targetPath)
-
-        match compl with
-        | E(ML { data = MdLink.IL(_, None, _) }) ->
-            Some {
-                CompletionItem.Create(targetPath) with
-                    Detail = detail
-                    TextEdit =
-                        Some(U2.C1 { Range = Range.Mk(pos, pos); NewText = targetPathEncoded })
-                    FilterText = Some targetPathEncoded
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | E(ML { data = MdLink.IL(_, Some url, _) }) ->
-            match Url.ofUrlNode url with
-            | { url = Some url } ->
-                Some {
-                    CompletionItem.Create(targetPath) with
-                        Detail = detail
-                        TextEdit = Some(U2.C1 { Range = url.range; NewText = targetPathEncoded })
-                        FilterText = Some targetPathEncoded
-                        Kind = Some CompletionItemKind.Reference
-                }
-            | _ -> None
-        | PE(PartialElement.InlineLink(Some _text, path, Some _anchor, _range)) ->
-            let range =
-                path
-                |> Option.map Node.range
-                |> Option.defaultValue (Range.Mk(pos, pos))
-
-            Some {
-                CompletionItem.Create(targetPath) with
-                    Detail = detail
-                    TextEdit = Some(U2.C1 { Range = range; NewText = targetPathEncoded })
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | PE(PartialElement.InlineLink(Some text, _path, None, range)) ->
-            let newText =
-                MdLink.renderInline (Node.text text |> Some) (Some targetPathEncoded) None
-
-            Some {
-                CompletionItem.Create(targetPath) with
-                    Detail = detail
-                    TextEdit = Some(U2.C1 { Range = range; NewText = newText })
-                    FilterText = Some newText
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | _ -> None
-
-    let inlineAnchorInSrcDoc
-        (_pos: Position)
-        (compl: Completable)
-        (completionHeading: string)
-        : option<CompletionItem> =
-        let headingSlug = Slug.str completionHeading
-
-        match compl with
-        | E(ML { data = MdLink.IL(_, Some url, _) }) ->
-            let url = Url.ofUrlNode url
-
-            match url with
-            | { url = None; anchor = Some anchor } ->
-                let newText = headingSlug
-
-                Some {
-                    CompletionItem.Create(completionHeading) with
-                        TextEdit = Some(U2.C1 { Range = anchor.range; NewText = newText })
-                        FilterText = Some newText
-                        Kind = Some CompletionItemKind.Reference
-                }
-            | _ -> None
-        | PE(PartialElement.InlineLink(Some text, None, Some _anchor, range)) ->
-            let newText = $"[{text.text}](#{headingSlug})"
-
-            Some {
-                CompletionItem.Create(completionHeading) with
-                    TextEdit = Some(U2.C1 { Range = range; NewText = newText })
-                    FilterText = Some newText
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | _ -> None
-
-    let inlineAnchorInOtherDoc
-        (_pos: Position)
-        (compl: Completable)
-        (targetDoc: Doc, targetHeading: string)
-        : option<CompletionItem> =
-        let targetPath = Doc.pathFromRoot targetDoc |> RelPath.toSystem
-        let targetPathEncoded = targetPath.AbsPathUrlEncode()
-        let label = $"{targetPath} / {targetHeading}"
-
-        let detail =
-            Some(Doc.name targetDoc) |> Option.filter (fun x -> x <> targetPath)
-
-        match compl with
-        | E(ML { data = MdLink.IL(_, Some url, _) }) ->
-            let url = Url.ofUrlNode url
-
-            match url.url, url.anchor with
-            | Some url, Some anchor ->
-                let newText = $"{targetPathEncoded}#{Slug.str targetHeading}"
-                let newRange = Range.Mk(url.range.Start, anchor.range.End)
-                let filterText = $"{targetPathEncoded}#{targetHeading}"
-
-                Some {
-                    CompletionItem.Create(label) with
-                        Detail = detail
-                        TextEdit = Some(U2.C1 { Range = newRange; NewText = newText })
-                        FilterText = Some filterText
-                        Kind = Some CompletionItemKind.Reference
-                }
-            | _, _ -> None
-        | PE(PartialElement.InlineLink(Some text, Some _path, Some _anchor, range)) ->
-            let newText =
-                $"[{text.text}]({targetPathEncoded}#{Slug.str targetHeading})"
-
-            let filterText = $"[{text.text}]({targetPathEncoded}#{targetHeading})"
-
-            Some {
-                CompletionItem.Create(label) with
-                    Detail = detail
-                    TextEdit = Some(U2.C1 { Range = range; NewText = newText })
-                    FilterText = Some filterText
-                    Kind = Some CompletionItemKind.Reference
-            }
-        | _ -> None
-
-    let tag
-        (_pos: Position)
-        (compl: Completable)
-        (_input: string)
-        (tagName: string, numUsages: int)
-        : option<CompletionItem> =
-        let range =
-            match compl with
-            | E(T { data = { name = name } }) -> Some(Node.range name)
-            | PE(PartialElement.Tag(_, range)) -> Some range
-            | _ -> None
-
-        match range with
-        | None -> None
-        | Some range ->
-            let label = tagName
-            let detail = $"{numUsages} usages"
-
-            // IDEA: since we have numUsages we could provide sort text that would sort based on usages.
-            Some {
-                CompletionItem.Create(label) with
-                    Detail = Some detail
-                    TextEdit = Some(U2.C1 { Range = range; NewText = label })
-                    Kind = Some CompletionItemKind.Reference
-            }
 
 module Candidates =
     let findDocCandidates (folder: Folder) (srcDoc: Doc) (destPart: option<InternName>) : seq<Doc> =
@@ -763,99 +477,135 @@ module Candidates =
         |> Seq.groupBy fst
         |> Seq.map (fun (tagName, uses) -> tagName, Seq.sumBy snd uses)
 
-let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
-    let link () = Doc.cst doc |> Cst.linkAtPos pos |> Option.map E
 
-    let tag () =
-        Doc.cst doc
-        |> Cst.elements
-        |> Seq.choose Element.asTag
-        // Inclusive because we want to cover cases when the cursor is right after the tag's end
-        |> Seq.tryFind (fun { data = { name = name } } -> (Node.range name).ContainsInclusive(pos))
-        |> Option.map (T >> E)
+/// A candidate as it is shown and written for a slot. The editor narrows the list by
+/// matching what is typed against `filterText`, or the label when there is none.
+type Proposal = {
+    label: string
+    detail: option<string>
+    documentation: option<string>
+    newText: string
+    filterText: option<string>
+}
 
-    let partialElement () = PartialElement.inText (Doc.text doc) pos |> Option.map PE
+module Proposal =
+    let private mk label newText filterText = {
+        label = label
+        detail = None
+        documentation = None
+        newText = newText
+        filterText = Some filterText
+    }
 
-    // The priority is generally link > partialElement > tag. However, when partial
-    // element is a tag opening, try to check for proper tag first.
-    // In particular, this means that [[#f will be completed as a wiki link,
-    // rather than a tag.
-    match link () with
-    | Some _ as link -> link
-    | _ ->
-        match partialElement () with
-        | Some(PE(PartialElement.Tag _)) as tagOpening -> tag () |> Option.orElse tagOpening
-        | Some _ as partialElement -> partialElement
-        | None -> tag ()
+    let forSlot (folder: Folder) (srcDoc: Doc) (slot: Slot) : seq<Proposal> =
+        let config = Folder.configOrDefault folder
+        let markdownExts = config.CoreMarkdownFileExtensions()
 
+        let wikiTarget doc =
+            CompletionHelpers.wikiTargetLink config doc
+            |> WikiDest.encode
+            |> WikiEncoded.raw
 
-let findCandidatesForCompl
-    (folder: Folder)
-    (srcDoc: Doc)
-    (pos: Position)
-    (compl: Completable)
-    : seq<CompletionItem> =
-    let config = Folder.configOrDefault folder
+        let relPath doc = Doc.pathFromRoot doc |> RelPath.toSystem
 
-    match Prompt.ofCompletable pos compl with
-    | None -> [||]
-    | Some(WikiDoc input) ->
-        let destPart = Some(InternName.mkUnchecked (Doc.id srcDoc) input)
-        let cand = Candidates.findDocCandidates folder srcDoc destPart
+        let nameUnlessPath doc =
+            Some(Doc.name doc) |> Option.filter (fun name -> name <> relPath doc)
 
-        cand |> Seq.choose (Completions.wikiDoc config pos compl)
-    | Some(WikiHeadingInSrcDoc input) ->
-        let cand = Candidates.findHeadingCandidates folder srcDoc None input
+        match slot with
+        | WikiDoc input ->
+            let name = InternName.mkUnchecked (Doc.id srcDoc) input
 
-        cand
-        |> Seq.map snd
-        |> Seq.choose (Completions.wikiHeadingInSrcDoc (config.ComplWikiStyle()) pos compl)
-    | Some(WikiHeadingInOtherDoc(destPart, headingPart)) ->
-        let destPart = Some(InternName.mkUnchecked (Doc.id srcDoc) destPart)
+            Candidates.findDocCandidates folder srcDoc (Some name)
+            |> Seq.map (fun doc -> {
+                mk (Doc.name doc) (wikiTarget doc) (Doc.name doc) with
+                    detail = Some(relPath doc)
+            })
+        | WikiHeading(None, input) ->
+            Candidates.findHeadingCandidates folder srcDoc None input
+            |> Seq.map (fun (_, heading) ->
+                let text = "#" + WikiEncoded.raw (WikiEncoded.encode heading)
+                mk heading text text)
+        | WikiHeading(Some typedDoc, input) ->
+            let name = InternName.mkUnchecked (Doc.id srcDoc) typedDoc
 
-        let cand =
-            Candidates.findHeadingCandidates folder srcDoc destPart headingPart
+            Candidates.findHeadingCandidates folder srcDoc (Some name) input
+            |> Seq.map (fun (doc, heading) -> {
+                mk
+                    $"{Doc.name doc} / {heading}"
+                    $"{wikiTarget doc}#{WikiEncoded.raw (WikiEncoded.encode heading)}"
+                    // The editor matches against what is typed, which is not the target's link text
+                    $"{typedDoc}#{heading}" with
+                    detail = Some(relPath doc)
+            })
+        | Reference input ->
+            Candidates.findLinkDefCandidates folder srcDoc input
+            |> Seq.map (fun def ->
+                let label = MdLinkDef.labelContent def
 
-        cand
-        |> Seq.choose (Completions.wikiHeadingInOtherDoc config pos compl)
-    | Some(Reference input) ->
-        let cand = Candidates.findLinkDefCandidates folder srcDoc input
-        cand |> Seq.choose (Completions.reference pos compl)
-    | Some(InlineDoc input) ->
-        let cand =
-            match
-                InternName.mkChecked (config.CoreMarkdownFileExtensions()) (Doc.id srcDoc) input
-            with
-            | None when input.IsEmpty() -> Candidates.findDocCandidates folder srcDoc None
-            | None -> [||]
-            | Some destPart -> Candidates.findDocCandidates folder srcDoc (Some destPart)
+                {
+                    mk label label label with
+                        detail = MdLinkDef.titleContent def
+                        documentation = Some(MdLinkDef.urlContent def)
+                })
+        | InlinePath input ->
+            let docs =
+                match InternName.mkChecked markdownExts (Doc.id srcDoc) input with
+                | Some name -> Candidates.findDocCandidates folder srcDoc (Some name)
+                | None when input.IsEmpty() -> Candidates.findDocCandidates folder srcDoc None
+                | None -> Seq.empty
 
-        cand |> Seq.choose (Completions.inlineDoc pos compl)
-    | Some(InlineAnchorInSrcDoc input) ->
-        let cand = Candidates.findHeadingCandidates folder srcDoc None input
-
-        cand
-        |> Seq.map snd
-        |> Seq.choose (Completions.inlineAnchorInSrcDoc pos compl)
-    | Some(InlineAnchorInOtherDoc(pathPart, anchorPart)) ->
-        let cand =
-            match
-                InternName.mkChecked (config.CoreMarkdownFileExtensions()) (Doc.id srcDoc) pathPart
-            with
+            docs
+            |> Seq.map (fun doc ->
+                let encoded = (relPath doc).AbsPathUrlEncode()
+                { mk (relPath doc) encoded encoded with detail = nameUnlessPath doc })
+        | InlineAnchor(None, input) ->
+            Candidates.findHeadingCandidates folder srcDoc None input
+            |> Seq.map (fun (_, heading) -> mk heading (Slug.str heading) (Slug.str heading))
+        | InlineAnchor(Some path, input) ->
+            match InternName.mkChecked markdownExts (Doc.id srcDoc) path with
             | None -> Seq.empty
-            | Some destPart ->
-                Candidates.findHeadingCandidates folder srcDoc (Some destPart) anchorPart
+            | Some name ->
+                Candidates.findHeadingCandidates folder srcDoc (Some name) input
+                |> Seq.map (fun (doc, heading) ->
+                    let encoded = (relPath doc).AbsPathUrlEncode()
 
-        cand |> Seq.choose (Completions.inlineAnchorInOtherDoc pos compl)
-    | Some(Tag input) ->
-        let cand = Candidates.findTagCandidates folder srcDoc input
-        cand |> Seq.choose (Completions.tag pos compl input)
+                    {
+                        mk
+                            $"{relPath doc} / {heading}"
+                            $"{encoded}#{Slug.str heading}"
+                            $"{encoded}#{heading}" with
+                            detail = nameUnlessPath doc
+                    })
+        | Tag input ->
+            Candidates.findTagCandidates folder srcDoc input
+            // IDEA: since we have numUsages we could provide sort text that would sort based on usages.
+            |> Seq.map (fun (tag, numUsages) -> {
+                label = tag
+                detail = Some $"{numUsages} usages"
+                documentation = None
+                newText = tag
+                filterText = None
+            })
+
+    let toCompletionItem (site: Site) (proposal: Proposal) : CompletionItem =
+        let inSite text = site.before + text + site.after
+
+        {
+            CompletionItem.Create(proposal.label) with
+                Detail = proposal.detail
+                Documentation = proposal.documentation |> Option.map U2.C1
+                TextEdit = Some(U2.C1 { Range = site.range; NewText = inSite proposal.newText })
+                FilterText = proposal.filterText |> Option.map inSite
+                Kind = Some CompletionItemKind.Reference
+        }
 
 let findCandidatesInDoc (folder: Folder) (doc: Doc) (pos: Position) : seq<CompletionItem> =
-    match findCompletableAtPos doc pos with
+    match Site.atPos doc pos with
     | None ->
         logger.trace (Log.setMessage "No completion point found")
-        [||]
-    | Some compl ->
-        logger.trace (Log.setMessage "Found completion point" >> Log.addContext "comp" compl)
-        findCandidatesForCompl folder doc pos compl
+        Seq.empty
+    | Some site ->
+        logger.trace (Log.setMessage "Found completion point" >> Log.addContext "site" site)
+
+        Proposal.forSlot folder doc site.slot
+        |> Seq.map (Proposal.toCompletionItem site)

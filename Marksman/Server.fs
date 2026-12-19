@@ -193,6 +193,8 @@ type MarksmanClient(notiSender: ClientNotificationSender, _reqSender: ClientRequ
     member this.MarksmanUpdateStatus(par: MarksmanStatusParams) =
         notiSender "marksman/status" (box par) |> Async.Ignore
 
+let private logger = LogProvider.getLoggerByName "Diagnostics"
+
 let private diagnosticPublication
     (docUri: DocId)
     (existingDocVersion: option<int>)

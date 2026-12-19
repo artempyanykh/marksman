@@ -5,7 +5,6 @@ open Ionide.LanguageServerProtocol.Types
 
 open Marksman.Misc
 open Marksman.Cst
-open Marksman.Index
 
 [<Struct>]
 type TokenType =
@@ -88,19 +87,22 @@ module Token =
 
         encoded.ToArray()
 
-    let ofIndex (index: Index) : seq<Token> =
+    let ofCst (cst: Cst) : seq<Token> =
         seq {
-            for link in Index.wikiLinks index do
-                match WikiLink.contentRange link.data with
-                | Some range -> yield { range = range; typ = WikiLink }
-                | None -> ()
-
-            for link in Index.mdLinks index do
-                match MdLink.referenceLabel link.data with
-                | Some label -> yield { range = label.range; typ = RefLink }
-                | None -> ()
-
-            for tag in Index.tags index -> { range = tag.range; typ = Tag }
+            for el in Cst.elements cst do
+                match el with
+                | WL link ->
+                    match WikiLink.contentRange link.data with
+                    | Some range -> yield { range = range; typ = WikiLink }
+                    | None -> ()
+                | ML link ->
+                    match MdLink.referenceLabel link.data with
+                    | Some label -> yield { range = label.range; typ = RefLink }
+                    | None -> ()
+                | T tag -> yield { range = tag.range; typ = Tag }
+                | H _
+                | MLD _
+                | YML _ -> ()
         }
 
     let isInRange (range: Range) token =
@@ -108,6 +110,6 @@ module Token =
 
     let inRange (range: Range) tokens = tokens |> Seq.filter (isInRange range)
 
-    let ofIndexEncoded = ofIndex >> encodeAll
+    let ofCstEncoded = ofCst >> encodeAll
 
-    let ofIndexEncodedInRange index range = ofIndex index |> inRange range |> encodeAll
+    let ofCstEncodedInRange cst range = ofCst cst |> inRange range |> encodeAll

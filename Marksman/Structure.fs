@@ -93,3 +93,14 @@ module Structure =
         let ast: Ast.Ast = { elements = abs.ToArray() }
 
         { cst = cst; ast = ast; sym = Set.ofSeq syms; c2a = c2a; a2s = a2s }
+
+type Structure with
+
+    /// The symbols `chooser` picks, as what it makes of them, each with the elements the
+    /// symbol comes from. A symbol with several elements is defined or used several times;
+    /// the document symbol has none.
+    member this.ChooseSymbols(chooser: Sym -> option<'T>) : seq<'T * Set<Cst.Element>> =
+        this.sym
+        |> Seq.choose (fun sym ->
+            chooser sym
+            |> Option.map (fun chosen -> chosen, Structure.findConcreteForSymbol sym this))

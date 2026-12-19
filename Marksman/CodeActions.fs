@@ -145,7 +145,7 @@ let createMissingFile
     let pos = range.Start
 
     monad' {
-        let! atPos = Doc.index doc |> Index.linkAtPos pos
+        let! atPos = Doc.cst doc |> Cst.Cst.linkAtPos pos
 
         // Check only the document part: a missing section still belongs to an
         // existing file and must not offer a create-file action.

@@ -4,7 +4,6 @@ open Ionide.LanguageServerProtocol.Types
 
 open Marksman.Names
 open Snapper
-open Snapper.Attributes
 open Xunit
 
 open Marksman.Cst
@@ -13,11 +12,11 @@ open Marksman.Parser
 open Marksman.Misc
 open Marksman.Helpers
 
-let checkSnapshot (document: array<Element>) =
+let checkSnapshot (document: array<Element>) (expected: list<string>) =
     let lines =
         Array.map (fun x -> (Element.fmt x).Lines()) document |> Array.concat
 
-    lines.ShouldMatchSnapshot()
+    lines.ShouldMatchInlineSnapshot(expected)
 
 let checkInlineSnapshot = checkInlineSnapshot Element.fmt
 
@@ -25,42 +24,75 @@ let scrapeString content =
     parse Config.ParserSettings.Default (Text.mkText content)
     |> Structure.concreteElements
 
-[<StoreSnapshotsPerClass>]
 module HeadingTests =
 
     [<Fact>]
     let parse_empty () =
         let text = ""
         let document = scrapeString text
-        checkSnapshot document
+        checkSnapshot document []
 
     [<Fact>]
     let parse_title_single () =
         let text = "# Title text"
         let document = scrapeString text
-        checkSnapshot document
+
+        checkSnapshot document [
+            "H1: range=(0,0)-(0,12); scope=(0,0)-(1,0)"
+            "  text=`# Title text`"
+            "  title=`Title text` @ (0,2)-(0,12)"
+        ]
 
     [<Fact>]
     let parse_title_multiple () =
         let text = "# Title 1\n# Title ... (2)\r\n# 3rd Title"
 
         let document = scrapeString text
-        checkSnapshot document
+
+        checkSnapshot document [
+            "H1: range=(0,0)-(0,9); scope=(0,0)-(1,0)"
+            "  text=`# Title 1`"
+            "  title=`Title 1` @ (0,2)-(0,9)"
+            "H1: range=(1,0)-(1,15); scope=(1,0)-(2,0)"
+            "  text=`# Title ... (2)`"
+            "  title=`Title ... (2)` @ (1,2)-(1,15)"
+            "H1: range=(2,0)-(2,11); scope=(2,0)-(3,0)"
+            "  text=`# 3rd Title`"
+            "  title=`3rd Title` @ (2,2)-(2,11)"
+        ]
 
     [<Fact>]
     let parse_title_with_child_paragraph () =
         let text = "# Title 1\nSome text\r\n# Title 2"
 
         let document = scrapeString text
-        checkSnapshot document
+
+        checkSnapshot document [
+            "H1: range=(0,0)-(0,9); scope=(0,0)-(2,0)"
+            "  text=`# Title 1`"
+            "  title=`Title 1` @ (0,2)-(0,9)"
+            "H1: range=(2,0)-(2,9); scope=(2,0)-(3,0)"
+            "  text=`# Title 2`"
+            "  title=`Title 2` @ (2,2)-(2,9)"
+        ]
 
     [<Fact>]
     let parse_nested_headings () =
         let text = "# H1 \n## H2.1\n## H2.2\n"
         let document = scrapeString text
-        checkSnapshot document
 
-[<StoreSnapshotsPerClass>]
+        checkSnapshot document [
+            "H1: range=(0,0)-(0,5); scope=(0,0)-(3,0)"
+            "  text=`# H1 `"
+            "  title=`H1` @ (0,2)-(0,4)"
+            "H2: range=(1,0)-(1,7); scope=(1,0)-(2,0)"
+            "  text=`## H2.1`"
+            "  title=`H2.1` @ (1,3)-(1,7)"
+            "H2: range=(2,0)-(2,7); scope=(2,0)-(3,0)"
+            "  text=`## H2.2`"
+            "  title=`H2.2` @ (2,3)-(2,7)"
+        ]
+
 module WikiLinkTests =
     [<Fact>]
     let parser_xref_note () =
@@ -109,7 +141,14 @@ module WikiLinkTests =
         let text = "# H1\nThis is [[note]] huh!\n"
         //          01234 0123456789012345678901
         let document = scrapeString text
-        checkSnapshot document
+
+        checkSnapshot document [
+            "H1: range=(0,0)-(0,4); scope=(0,0)-(2,0)"
+            "  text=`# H1`"
+            "  title=`H1` @ (0,2)-(0,4)"
+            "WL: [[note]]; (1,8)-(1,16)"
+            "  doc=note; (1,10)-(1,14)"
+        ]
 
     [<Fact>]
     let parse_wiki_empty_heading () =
@@ -128,56 +167,76 @@ module WikiLinkTests =
         //          01234567
         let text = "[[F\#]]"
         let doc = scrapeString text
-        checkSnapshot doc
+        checkSnapshot doc [ "WL: [[F\\#]]; (0,0)-(0,7)"; "  doc=F\\#; (0,2)-(0,5)" ]
 
     [<Fact>]
     let parse_wiki_escaped_hash_and_heading () =
         //          0123456789012345
         let text = "[[F\##Section]]"
         let doc = scrapeString text
-        checkSnapshot doc
+
+        checkSnapshot doc [
+            "WL: [[F\\##Section]]; (0,0)-(0,15)"
+            "  doc=F\\#; (0,2)-(0,5)"
+            "  head=Section; (0,6)-(0,13)"
+        ]
 
     [<Fact>]
     let parse_wiki_escaped_hash_and_heading_with_hash () =
         //          0123456789012345
         let text = "[[F\##Section #3]]"
         let doc = scrapeString text
-        checkSnapshot doc
+
+        checkSnapshot doc [
+            "WL: [[F\\##Section #3]]; (0,0)-(0,18)"
+            "  doc=F\\#; (0,2)-(0,5)"
+            "  head=Section #3; (0,6)-(0,16)"
+        ]
 
     [<Fact>]
     let parse_wiki_with_title () =
         //          0123456789012345
         let text = "[[T#head|title]]"
         let doc = scrapeString text
-        checkSnapshot doc
+
+        checkSnapshot doc [
+            "WL: [[T#head|title]]; (0,0)-(0,16)"
+            "  doc=T; (0,2)-(0,3)"
+            "  head=head; (0,4)-(0,8)"
+        ]
 
     [<Fact>]
     let parse_wiki_empty_title () =
         //          0123456789012345
         let text = "[[T#head|]]"
         let doc = scrapeString text
-        checkSnapshot doc
+
+        checkSnapshot doc [
+            "WL: [[T#head|]]; (0,0)-(0,11)"
+            "  doc=T; (0,2)-(0,3)"
+            "  head=head; (0,4)-(0,8)"
+        ]
 
     [<Fact>]
     let parse_wiki_no_doc_and_title () =
         //          0123456789012345
         let text = "[[#head|title]]"
         let doc = scrapeString text
-        checkSnapshot doc
+        checkSnapshot doc [ "WL: [[#head|title]]; (0,0)-(0,15)"; "  head=head; (0,3)-(0,7)" ]
 
     [<Fact>]
     let parse_wiki_no_doc_and_no_title () =
         //          0123456789012345
         let text = "[[|]]"
         let doc = scrapeString text
-        checkSnapshot doc
+        checkSnapshot doc [ "WL: [[|]]; (0,0)-(0,5)"; "  " ]
 
     [<Fact>]
     let parse_wiki_all_empty () =
         //          0123456789012345
         let text = "[[]]"
         let doc = scrapeString text
-        checkSnapshot doc
+        checkSnapshot doc [ "WL: [[]]; (0,0)-(0,4)"; "  " ]
 
     [<Fact>]
     let complex_example_1 () =
@@ -188,9 +247,21 @@ module WikiLinkTests =
         //   0      12        3              4      5        6
 
         let document = scrapeString text
-        checkSnapshot document
 
-[<StoreSnapshotsPerClass>]
+        checkSnapshot document [
+            "H1: range=(0,0)-(0,4); scope=(0,0)-(7,0)"
+            "  text=`# H1`"
+            "  title=`H1` @ (0,2)-(0,4)"
+            "H2: range=(2,0)-(2,7); scope=(2,0)-(5,0)"
+            "  text=`## H2.1`"
+            "  title=`H2.1` @ (2,3)-(2,7)"
+            "WL: [[ref1]]; (3,5)-(3,13)"
+            "  doc=ref1; (3,7)-(3,11)"
+            "H2: range=(5,0)-(5,7); scope=(5,0)-(7,0)"
+            "  text=`## H2.2`"
+            "  title=`H2.2` @ (5,3)-(5,7)"
+        ]
+
 module MdLinkTest =
     [<Fact>]
     let parser_link_1 () =

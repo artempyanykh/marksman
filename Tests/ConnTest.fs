@@ -365,7 +365,6 @@ module ConnGraphTests =
         let f' = mkFolder [ d1; d2 ] |> Folder.withDoc d1'
         checkSnapshot (Folder.conn f')
 
-[<StoreSnapshotsPerClass>]
 module ConnGraphTests_TitleLess =
     let incrConfig = {
         Config.Config.Default with

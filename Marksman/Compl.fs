@@ -87,8 +87,7 @@ module Site =
     /// slot and the closing it lacks comes after.
     let ofUnfinishedLink (line: Line) (pos: Position) : option<Site> =
         let lineNo = int pos.Line
-        let lineRange = Line.range line
-        let content = line.text.Substring(lineRange)
+        let content = line.text.Substring(Line.range line)
         let cursor = int pos.Character
 
         let isBracket (c: char) = "[]()".Contains(c)
@@ -112,21 +111,13 @@ module Site =
             let closes = inputEnd < content.Length && content[inputEnd] = closing
             let end_ = if closes then inputEnd + 1 else inputEnd
 
-            // On the last line of a text without a trailing newline the line's range
-            // ends at the start of the next line.
-            let endPos =
-                if end_ = content.Length then
-                    lineRange.End
-                else
-                    Position.Mk(lineNo, end_)
-
             let input = content.Substring(inputStart, inputEnd - inputStart)
 
             let slot, before, after = toSlot input
 
             {
                 slot = slot
-                range = Range.Mk(Position.Mk(lineNo, start), endPos)
+                range = Range.Mk(lineNo, start, lineNo, end_)
                 before = before
                 after = after
             }

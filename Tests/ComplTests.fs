@@ -32,7 +32,7 @@ module UnfinishedWiki =
     let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let emptyEof () = checkUnfinished "[[<|>" [ "WikiDoc \"\" (0,0)-(1,0) [[…]]" ]
+    let emptyEof () = checkUnfinished "[[<|>" [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
 
     [<Fact>]
     let emptyEol () = checkUnfinished "[[<|>\n" [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
@@ -41,7 +41,7 @@ module UnfinishedWiki =
     let emptyNonEol () = checkUnfinished "[[<|> " [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
 
     [<Fact>]
-    let someEof () = checkUnfinished "[[<|>t" [ "WikiDoc \"t\" (0,0)-(1,0) [[…]]" ]
+    let someEof () = checkUnfinished "[[<|>t" [ "WikiDoc \"t\" (0,0)-(0,3) [[…]]" ]
 
     [<Fact>]
     let someEol () = checkUnfinished "[[<|>to\n" [ "WikiDoc \"to\" (0,0)-(0,4) [[…]]" ]
@@ -54,7 +54,7 @@ module UnfinishedWiki =
 
     [<Fact>]
     let emptyHeading () =
-        checkUnfinished "[[#<|>" [ "WikiHeading (None, \"\") (0,0)-(1,0) [[…]]" ]
+        checkUnfinished "[[#<|>" [ "WikiHeading (None, \"\") (0,0)-(0,3) [[…]]" ]
 
     [<Fact>]
     let nonEmptyHeading () =
@@ -70,7 +70,7 @@ module UnfinishedReference =
     let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let emptyEof () = checkUnfinished "[<|>" [ "Reference \"\" (0,0)-(1,0) […]" ]
+    let emptyEof () = checkUnfinished "[<|>" [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
     let emptyEol () = checkUnfinished "[<|>\n" [ "Reference \"\" (0,0)-(0,1) […]" ]
@@ -79,7 +79,7 @@ module UnfinishedReference =
     let emptyNonEol () = checkUnfinished "[<|> " [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
-    let someEof () = checkUnfinished "[<|>t" [ "Reference \"t\" (0,0)-(1,0) […]" ]
+    let someEof () = checkUnfinished "[<|>t" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
     let someEol () = checkUnfinished "[<|>t\n" [ "Reference \"t\" (0,0)-(0,2) […]" ]
@@ -91,10 +91,10 @@ module UnfinishedReference =
     let someAndTextAfter () = checkUnfinished "[<|>t other" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let emptyBrackets () = checkUnfinished "[<|>]" [ "Reference \"\" (0,0)-(1,0) […]" ]
+    let emptyBrackets () = checkUnfinished "[<|>]" [ "Reference \"\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let partialReference () = checkUnfinished "[l][<|>" [ "Reference \"\" (0,3)-(1,0) […]" ]
+    let partialReference () = checkUnfinished "[l][<|>" [ "Reference \"\" (0,3)-(0,4) […]" ]
 
 module UnfinishedInline =
     [<Fact>]
@@ -134,15 +134,15 @@ module UnfinishedInline =
     let emptyBrackets () = checkUnfinished "](<|>)\n" []
 
     [<Fact>]
-    let bracketsAndOpenParen () = checkUnfinished "[](<|>" [ "InlinePath \"\" (0,0)-(1,0) [](…)" ]
+    let bracketsAndOpenParen () = checkUnfinished "[](<|>" [ "InlinePath \"\" (0,0)-(0,3) [](…)" ]
 
     [<Fact>]
     let bracketsWithTextAndOpenParen () =
-        checkUnfinished "[b](<|>" [ "InlinePath \"\" (0,0)-(1,0) [b](…)" ]
+        checkUnfinished "[b](<|>" [ "InlinePath \"\" (0,0)-(0,4) [b](…)" ]
 
     [<Fact>]
     let bracketsWithSpacedTextAndOpenParen () =
-        checkUnfinished "[a b](c<|>" [ "InlinePath \"c\" (0,0)-(1,0) [a b](…)" ]
+        checkUnfinished "[a b](c<|>" [ "InlinePath \"c\" (0,0)-(0,7) [a b](…)" ]
 
     [<Fact>]
     let anchor1 () =
@@ -169,7 +169,7 @@ module UnfinishedInline =
     let anchor6 () = checkUnfinished "(#<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
 
     [<Fact>]
-    let withText_path () = checkUnfinished "[a](t<|>" [ "InlinePath \"t\" (0,0)-(1,0) [a](…)" ]
+    let withText_path () = checkUnfinished "[a](t<|>" [ "InlinePath \"t\" (0,0)-(0,5) [a](…)" ]
 
     [<Fact>]
     let withText_pathBeforeWhitespace () =
@@ -181,11 +181,13 @@ module UnfinishedInline =
 
     [<Fact>]
     let withText_anchor () =
-        checkUnfinished "[a](#h<|>" [ "InlineAnchor (None, \"h\") (0,0)-(1,0) [a](#…)" ]
+        checkUnfinished "[a](#h<|>" [ "InlineAnchor (None, \"h\") (0,0)-(0,6) [a](#…)" ]
 
     [<Fact>]
     let withText_pathAndAnchor () =
-        checkUnfinished "[a](p.md#h<|>" [ "InlineAnchor (Some \"p.md\", \"h\") (0,0)-(1,0) [a](…)" ]
+        checkUnfinished "[a](p.md#h<|>" [
+            "InlineAnchor (Some \"p.md\", \"h\") (0,0)-(0,10) [a](…)"
+        ]
 
     [<Fact>]
     let withText_whitespaceBeforeCursor () = checkUnfinished "[a](p q<|>" []
@@ -281,7 +283,7 @@ module Candidates =
         let doc =
             FakeDoc.Mk(path = "doc.md", contentLines = [| "# Doc"; "## !!!"; "## Sub"; "[[#" |])
 
-        checkCandidates (FakeFolder.Mk([ doc ])) doc "[[#<|>" [ "(3,0)-(4,0): [[#Sub]] / [[#Sub]]" ]
+        checkCandidates (FakeFolder.Mk([ doc ])) doc "[[#<|>" [ "(3,0)-(3,3): [[#Sub]] / [[#Sub]]" ]
 
     [<Fact>]
     let noDupsOnAchor_crossFile () =
@@ -366,8 +368,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[[<|>" [
-            "(1,0)-(2,0): [[doc-2]] / [[Doc 2]]"
-            "(1,0)-(2,0): [[doc-3]] / [[Doc 3]]"
+            "(1,0)-(1,2): [[doc-2]] / [[Doc 2]]"
+            "(1,0)-(1,2): [[doc-3]] / [[Doc 3]]"
         ]
 
     [<Fact>]
@@ -399,8 +401,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[[d#<|>" [
-            "(1,0)-(2,0): [[doc-2#H2]] / [[d#H2]]"
-            "(1,0)-(2,0): [[doc-3#H3]] / [[d#H3]]"
+            "(1,0)-(1,4): [[doc-2#H2]] / [[d#H2]]"
+            "(1,0)-(1,4): [[doc-3#H3]] / [[d#H3]]"
         ]
 
 
@@ -420,8 +422,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ], config = config)
 
         checkCandidates folder doc1 "[[d#<|>" [
-            "(1,0)-(2,0): [[sub2/doc2#H2]] / [[d#H2]]"
-            "(1,0)-(2,0): [[sub3/this is doc 3#H3]] / [[d#H3]]"
+            "(1,0)-(1,4): [[sub2/doc2#H2]] / [[d#H2]]"
+            "(1,0)-(1,4): [[sub3/this is doc 3#H3]] / [[d#H3]]"
         ]
 
 
@@ -441,8 +443,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ], config = config)
 
         checkCandidates folder doc1 "[[d#<|>" [
-            "(1,0)-(2,0): [[doc2#H2]] / [[d#H2]]"
-            "(1,0)-(2,0): [[this is doc 3#H3]] / [[d#H3]]"
+            "(1,0)-(1,4): [[doc2#H2]] / [[d#H2]]"
+            "(1,0)-(1,4): [[this is doc 3#H3]] / [[d#H3]]"
         ]
 
     [<Fact>]
@@ -456,7 +458,7 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2 ])
 
         checkCandidates folder doc1 "[[sun<|>" [
-            "(1,0)-(2,0): [[sun-18-dec-2022]] / [[Sun 18 Dec 2022]]"
+            "(1,0)-(1,5): [[sun-18-dec-2022]] / [[Sun 18 Dec 2022]]"
         ]
 
     [<Fact>]
@@ -499,8 +501,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[](<|>" [
-            "(1,0)-(2,0): [](/doc2.md) / [](/doc2.md)"
-            "(1,0)-(2,0): [](/doc3.md) / [](/doc3.md)"
+            "(1,0)-(1,3): [](/doc2.md) / [](/doc2.md)"
+            "(1,0)-(1,3): [](/doc3.md) / [](/doc3.md)"
         ]
 
     [<Fact>]

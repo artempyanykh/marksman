@@ -559,30 +559,32 @@ module Candidates =
         [<Fact>]
         let sameDirectory () =
             checkCandidates folder src "[a](./<|>" [
-                "(1,0)-(1,6): [a](/notes/my%20notes.md) / [a](/notes/my%20notes.md)"
-                "(1,0)-(1,6): [a](/notes/sibling.md) / [a](/notes/sibling.md)"
-                "(1,0)-(1,6): [a](/notes/sub/nested.md) / [a](/notes/sub/nested.md)"
-                "(1,0)-(1,6): [a](/top.md) / [a](/top.md)"
+                "(1,0)-(1,6): [a](./my%20notes.md) / [a](./my%20notes.md)"
+                "(1,0)-(1,6): [a](./sibling.md) / [a](./sibling.md)"
+                "(1,0)-(1,6): [a](./sub/nested.md) / [a](./sub/nested.md)"
+                "(1,0)-(1,6): [a](../top.md) / [a](../top.md)"
             ]
 
         [<Fact>]
         let parentDirectory () =
             checkCandidates folder src "[b](../<|>" [
-                "(2,0)-(2,7): [b](/notes/my%20notes.md) / [b](/notes/my%20notes.md)"
-                "(2,0)-(2,7): [b](/notes/sibling.md) / [b](/notes/sibling.md)"
-                "(2,0)-(2,7): [b](/notes/sub/nested.md) / [b](/notes/sub/nested.md)"
-                "(2,0)-(2,7): [b](/top.md) / [b](/top.md)"
+                "(2,0)-(2,7): [b](./my%20notes.md) / [b](./my%20notes.md)"
+                "(2,0)-(2,7): [b](./sibling.md) / [b](./sibling.md)"
+                "(2,0)-(2,7): [b](./sub/nested.md) / [b](./sub/nested.md)"
+                "(2,0)-(2,7): [b](../top.md) / [b](../top.md)"
             ]
 
         [<Fact>]
         let subdirectory () =
             checkCandidates folder src "[c](./sub/<|>" [
-                "(3,0)-(3,10): [c](/notes/sub/nested.md) / [c](/notes/sub/nested.md)"
+                "(3,0)-(3,10): [c](./sub/nested.md) / [c](./sub/nested.md)"
             ]
 
         [<Fact>]
         let parentDirectoryWithName () =
-            checkCandidates folder src "[d](../to<|>" [ "(4,0)-(4,9): [d](/top.md) / [d](/top.md)" ]
+            checkCandidates folder src "[d](../to<|>" [
+                "(4,0)-(4,9): [d](../top.md) / [d](../top.md)"
+            ]
 
         [<Fact>]
         let fromRoot () =
@@ -601,19 +603,19 @@ module Candidates =
         [<Fact>]
         let anchorOfRelativePath () =
             checkCandidates folder src "[g](./sibling.md#<|>" [
-                "(7,0)-(7,17): [g](/notes/sibling.md#part) / [g](/notes/sibling.md#Part)"
+                "(7,0)-(7,17): [g](./sibling.md#part) / [g](./sibling.md#Part)"
             ]
 
         [<Fact>]
         let encodedRelativePath () =
             checkCandidates folder src "[h](./my<|>" [
-                "(8,0)-(8,8): [h](/notes/my%20notes.md) / [h](/notes/my%20notes.md)"
+                "(8,0)-(8,8): [h](./my%20notes.md) / [h](./my%20notes.md)"
             ]
 
         [<Fact>]
         let finishedLink () =
             checkCandidates folder src "[text](./si<|>)" [
-                "(9,7)-(9,11): /notes/sibling.md / /notes/sibling.md"
+                "(9,7)-(9,11): ./sibling.md / ./sibling.md"
             ]
 
     module InsideFinishedLinks =

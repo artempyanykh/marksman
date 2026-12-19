@@ -349,7 +349,23 @@ module Proposal =
 
         let relPath doc = Doc.pathFromRoot doc |> RelPath.toSystem
 
-        let inlineTarget doc = (relPath doc).AbsPathUrlEncode()
+        // A document is written the way the typed path is read when it is resolved:
+        // relative to the source document after `./` or `../`, from the root otherwise.
+        let inlineTarget (typedPath: string) doc =
+            match InternName.tryAsPath (InternName.mkUnchecked (Doc.id srcDoc) typedPath) with
+            | Some(ExactRel _) ->
+                let srcDir = IO.Path.GetDirectoryName(AbsPath.toSystem (Doc.path srcDoc))
+
+                let fromSrc =
+                    IO.Path
+                        .GetRelativePath(srcDir, AbsPath.toSystem (Doc.path doc))
+                        .Split([| '\\'; '/' |])
+                    |> Seq.map (fun part -> part.UrlEncode())
+                    |> String.concat "/"
+
+                // Without a leading dot the path would not be read as relative
+                if fromSrc.StartsWith("../") then fromSrc else "./" + fromSrc
+            | _ -> (relPath doc).AbsPathUrlEncode()
 
         let nameUnlessPath doc =
             Some(Doc.name doc) |> Option.filter (fun name -> name <> relPath doc)
@@ -399,7 +415,7 @@ module Proposal =
 
             docs
             |> Seq.map (fun doc -> {
-                mk (relPath doc) (inlineTarget doc) (inlineTarget doc) with
+                mk (relPath doc) (inlineTarget input doc) (inlineTarget input doc) with
                     detail = nameUnlessPath doc
             })
         | InlineAnchor(None, input) ->
@@ -413,8 +429,8 @@ module Proposal =
                 |> Seq.map (fun (doc, heading) -> {
                     mk
                         $"{relPath doc} / {heading}"
-                        $"{inlineTarget doc}#{Slug.str heading}"
-                        $"{inlineTarget doc}#{heading}" with
+                        $"{inlineTarget path doc}#{Slug.str heading}"
+                        $"{inlineTarget path doc}#{heading}" with
                         detail = nameUnlessPath doc
                 })
         | Tag input ->

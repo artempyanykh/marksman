@@ -735,27 +735,36 @@ module Candidates =
         targetDocs |> Seq.collect prepareForDoc
 
     let findLinkDefCandidates (_folder: Folder) (srcDoc: Doc) (input: string) : seq<MdLinkDef> =
-        Index.filterLinkDefs
-            (LinkLabel.isSubSequenceOf (LinkLabel.ofString input))
-            (Doc.index srcDoc)
+        let inputLabel = LinkLabel.ofString input
+
+        let asMatchingLinkDef =
+            function
+            | Syms.Sym.Def(Syms.LinkDef label) when LinkLabel.isSubSequenceOf inputLabel label ->
+                Some label
+            | _ -> None
+
+        srcDoc.Structure.ChooseSymbols(asMatchingLinkDef)
+        |> Seq.collect snd
+        |> Seq.choose Element.asLinkDef
+        |> Seq.sortBy Node.range
         |> Seq.map Node.data
 
     let findTagCandidates (folder: Folder) (_srcDoc: Doc) (input: string) : seq<string * int> =
-        let matchingTags =
-            seq {
-                for doc in Folder.docs folder do
-                    for tag in Index.tags (Doc.index doc) do
-                        let tagName = tag.data.name.text
+        let inputLower = input.ToLowerInvariant()
 
-                        if
-                            input.ToLowerInvariant().IsSubSequenceOf(tagName.ToLowerInvariant())
-                            && not (input.Equals(tagName))
-                        then
-                            yield tagName
-            }
-            |> Seq.countBy id
+        let asMatchingTag =
+            function
+            | Syms.Sym.Tag(Syms.Tag name) when
+                inputLower.IsSubSequenceOf(name.ToLowerInvariant()) && input <> name
+                ->
+                Some name
+            | _ -> None
 
-        matchingTags
+        Folder.docs folder
+        |> Seq.collect (fun doc -> doc.Structure.ChooseSymbols(asMatchingTag))
+        |> Seq.groupBy fst
+        // A tag is used as many times as it has elements
+        |> Seq.map (fun (name, uses) -> name, uses |> Seq.sumBy (snd >> Set.count))
 
 let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
     let link () = Doc.cst doc |> Cst.linkAtPos pos |> Option.map E

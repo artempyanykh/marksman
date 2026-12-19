@@ -50,7 +50,7 @@ let createFile newFileUri : WorkspaceEdit =
     }
 
 let tableOfContentsInner (includeLevels: array<int>) (doc: Doc) : DocumentAction option =
-    match TableOfContents.mk includeLevels (Doc.index doc) with
+    match TableOfContents.mk includeLevels (Doc.cst doc) with
     | Some toc ->
         let rendered = TableOfContents.render toc
         let existingRange = TableOfContents.detect (Doc.text doc)

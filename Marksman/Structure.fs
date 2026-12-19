@@ -60,6 +60,12 @@ module Structure =
         findAbstractForSymbol sym structure
         |> Set.fold (fun acc ael -> acc + findConcreteForAbstract ael structure) Set.empty
 
+    /// Every symbol of the document with the elements it comes from. A symbol with
+    /// several elements is defined or used several times; the document symbol has none.
+    let symbolsWithConcrete structure : seq<Sym * Set<Cst.Element>> =
+        structure.sym
+        |> Seq.map (fun sym -> sym, findConcreteForSymbol sym structure)
+
     let ofCst (parserSettings: Config.ParserSettings) (cst: Cst.Cst) : Structure =
         let rec go cst =
             seq {

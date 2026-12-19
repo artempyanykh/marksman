@@ -12,7 +12,6 @@ open Marksman.Syms
 open Marksman.Workspace
 
 open Marksman.Cst
-open Marksman.Index
 open Marksman.Refs
 
 type Entry =
@@ -45,45 +44,47 @@ let checkNonBreakingWhitespace (doc: Doc) =
 
             [ NonBreakableWhitespace(whitespaceRange) ])
 
-let checkLink (folder: Folder) (doc: Doc) (linkEl: Element) : seq<Entry> =
+let checkLink (folder: Folder) (ref: Syms.Ref) (dests: array<Dest>) (linkEl: Element) : seq<Entry> =
     let exts = Folder.configuredMarkdownExts folder
 
-    let ref =
-        doc.Structure
-        |> Structure.Structure.tryFindSymbolForConcrete linkEl
-        |> Option.bind Syms.Sym.asRef
-
-    match ref with
-    | None -> []
-    | Some ref ->
-        let refs = Dest.tryResolveElement folder doc linkEl |> Array.ofSeq
-
-        if Folder.isSingleFile folder && Syms.Ref.isCross ref then
-            []
-        else if refs.Length = 1 then
-            []
-        else if refs.Length = 0 then
-            match linkEl with
-            // Inline shortcut links often are a part of regular text.
-            // Raising diagnostics on them would be noisy.
-            | ML { data = MdLink.RS _ } -> []
-            | ML { data = MdLink.IL(_, url, _) } ->
-                match url with
-                | Some { data = url } ->
-                    // Inline links to docs that don't look like a markdown file should not
-                    // produce diagnostics
-                    if Misc.isMarkdownFile exts (UrlEncoded.decode url) then
-                        [ BrokenLink(linkEl, ref) ]
-                    else
-                        []
-                | _ -> [ BrokenLink(linkEl, ref) ]
+    if Folder.isSingleFile folder && Syms.Ref.isCross ref then
+        []
+    else if dests.Length = 1 then
+        []
+    else if dests.Length = 0 then
+        match linkEl with
+        // Inline shortcut links often are a part of regular text.
+        // Raising diagnostics on them would be noisy.
+        | ML { data = MdLink.RS _ } -> []
+        | ML { data = MdLink.IL(_, url, _) } ->
+            match url with
+            | Some { data = url } ->
+                // Inline links to docs that don't look like a markdown file should not
+                // produce diagnostics
+                if Misc.isMarkdownFile exts (UrlEncoded.decode url) then
+                    [ BrokenLink(linkEl, ref) ]
+                else
+                    []
             | _ -> [ BrokenLink(linkEl, ref) ]
-        else
-            [ AmbiguousLink(linkEl, ref, refs) ]
+        | _ -> [ BrokenLink(linkEl, ref) ]
+    else
+        [ AmbiguousLink(linkEl, ref, dests) ]
 
 let checkLinks (folder: Folder) (doc: Doc) : seq<Entry> =
-    let links = Doc.index >> Index.links <| doc
-    links |> Seq.collect (checkLink folder doc)
+    seq {
+        for sym, linkEls in Structure.Structure.symbolsWithConcrete doc.Structure do
+            match sym with
+            | Syms.Sym.Ref ref ->
+                // Every link that spells the same reference resolves the same way
+                let dests = Dest.tryResolveSym folder doc sym |> Array.ofSeq
+
+                for linkEl in linkEls do
+                    yield linkEl, checkLink folder ref dests linkEl
+            | _ -> ()
+    }
+    // Report in the order the links appear in the document
+    |> Seq.sortBy (fun (linkEl, _) -> (Element.range linkEl).Start)
+    |> Seq.collect snd
 
 let checkDoc (folder: Folder) (doc: Doc) : list<Entry> =
     seq {

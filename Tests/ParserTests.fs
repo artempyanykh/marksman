@@ -387,6 +387,28 @@ module TagsTests =
             "T: name=tag2/subtag2/subsubtag2; range=(0,15)-(0,38) @ (0,14)-(0,38)"
         ]
 
+    [<Fact>]
+    let tags_unicode () =
+        let text = "#ZmedejoGaŠumnik\n#AccéntsAussi\n#한국어\n#cafe\u0301/𐐀!"
+        let cst = scrapeString text
+
+        checkInlineSnapshot cst [
+            "T: name=ZmedejoGaŠumnik; range=(0,1)-(0,16) @ (0,0)-(0,16)"
+            "T: name=AccéntsAussi; range=(1,1)-(1,13) @ (1,0)-(1,13)"
+            "T: name=한국어; range=(2,1)-(2,4) @ (2,0)-(2,4)"
+            "T: name=cafe\u0301/𐐀; range=(3,1)-(3,9) @ (3,0)-(3,9)"
+        ]
+
+    [<Fact>]
+    let tags_inside_words () =
+        let text = "a#one é#two 한국#three e\u0301#four 𐐀#five"
+        checkInlineSnapshot (scrapeString text) []
+
+    [<Fact>]
+    let tag_after_symbol () =
+        let text = "❤\uFE0F#tag"
+        checkInlineSnapshot (scrapeString text) [ "T: name=tag; range=(0,3)-(0,6) @ (0,2)-(0,6)" ]
+
 module DocUrlTests =
     let mkUrlNode str =
         Node.mk str (Range.Mk(0, 0, 0, str.Length)) (UrlEncoded.mkUnchecked str)

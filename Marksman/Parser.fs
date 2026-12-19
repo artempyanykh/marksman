@@ -2,6 +2,8 @@ module Marksman.Parser
 
 open System
 open System.Collections.Generic
+open System.Globalization
+open System.Text
 open Ionide.LanguageServerProtocol.Types
 open Markdig.Syntax
 
@@ -48,19 +50,46 @@ module Markdown =
     type TagsParser() as this =
         inherit InlineParser()
 
+        let isMark rune =
+            match Rune.GetUnicodeCategory(rune) with
+            | UnicodeCategory.NonSpacingMark
+            | UnicodeCategory.SpacingCombiningMark
+            | UnicodeCategory.EnclosingMark -> true
+            | _ -> false
+
+        // A combining mark may follow a letter or a symbol such as an emoji.
+        let rec followsWord (before: ReadOnlySpan<char>) =
+            let _, previous, width = Rune.DecodeLastFromUtf16(before)
+
+            if isMark previous then
+                followsWord (before.Slice(0, before.Length - width))
+            else
+                Rune.IsLetterOrDigit(previous)
+
         do this.OpeningCharacters <- [| '#' |]
 
         override this.Match(processor, slice) =
-            // tags should not be placed inside words, URLs etc.
-            if (slice.PeekCharExtra -1).IsAlphaNumeric() then
+            let start = slice.Start
+
+            // Tags should not be placed inside words, URLs etc.
+            if followsWord (slice.Text.AsSpan(0, start)) then
                 false
             else
-                let start = slice.Start
-                let offsetStart = processor.GetSourcePosition(slice.Start)
-                let shouldAccept (c: char) = c.IsAlphaNumeric() || c = '-' || c = '_' || c = '/'
+                let offsetStart = processor.GetSourcePosition(start)
 
-                while (shouldAccept (slice.PeekChar())) do
-                    slice.NextChar() |> ignore
+                let shouldAccept (rune: Rune) allowMark =
+                    Rune.IsLetterOrDigit(rune)
+                    || (allowMark && isMark rune)
+                    || rune.Value = int '-'
+                    || rune.Value = int '_'
+                    || rune.Value = int '/'
+
+                // Classify whole code points but keep source offsets in UTF-16 units.
+                let mutable runes =
+                    slice.Text.AsSpan(start + 1, slice.End - start).EnumerateRunes()
+
+                while runes.MoveNext() && shouldAccept runes.Current (slice.Start > start) do
+                    slice.Start <- slice.Start + runes.Current.Utf16SequenceLength
 
                 let end_ = slice.Start
                 let offsetEnd = offsetStart + (end_ - start)

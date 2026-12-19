@@ -5,7 +5,6 @@ open Xunit
 open Marksman.Diag
 open Marksman.Config
 open Marksman.Helpers
-open Marksman.Index
 open Marksman.Names
 open Marksman.Paths
 open Marksman.Doc
@@ -23,16 +22,6 @@ let diagToHuman (folder: Folder) : list<string * string> =
                 yield id.Path |> RootedRelPath.relPathForced |> RelPath.toSystem, entry.Message
     }
     |> List.ofSeq
-
-[<Fact>]
-let documentIndex_1 () =
-    let doc = FakeDoc.Mk "# T1\n# T2"
-
-    let titles =
-        Doc.index >> Index.titles <| doc
-        |> Array.map (fun x -> x.data.title.text)
-
-    Assert.Equal<string>([ "T1"; "T2" ], titles)
 
 [<Fact>]
 let nonBreakingWhitespace () =

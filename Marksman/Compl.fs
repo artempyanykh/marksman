@@ -229,6 +229,23 @@ module Candidates =
 
         candidates |> Seq.filter (fun d -> d <> srcDoc)
 
+    /// The documents the path typed in an inline link may complete to, each with the
+    /// path it is written as.
+    let findInlinePathCandidates
+        (folder: Folder)
+        (srcDoc: Doc)
+        (typedPath: string)
+        : seq<Doc * string> =
+        let markdownExts =
+            (Folder.configOrDefault folder).CoreMarkdownFileExtensions()
+
+        match InternName.mkChecked markdownExts (Doc.id srcDoc) typedPath with
+        | None -> Seq.empty
+        | Some name ->
+            findDocCandidates folder srcDoc (Some name)
+            |> Seq.map (fun doc ->
+                doc, (Doc.pathFromRoot doc |> RelPath.toSystem).AbsPathUrlEncode())
+
     let findHeadingCandidates (targetDocs: seq<Doc>) (headingPart: string) : seq<Doc * string> =
         let inputSlug = Slug.ofString headingPart
 
@@ -318,8 +335,6 @@ module Proposal =
 
         let relPath doc = Doc.pathFromRoot doc |> RelPath.toSystem
 
-        let inlineTarget doc = (relPath doc).AbsPathUrlEncode()
-
         let nameUnlessPath doc =
             Some(Doc.name doc) |> Option.filter (fun name -> name <> relPath doc)
 
@@ -362,34 +377,25 @@ module Proposal =
                         documentation = Some(MdLinkDef.urlContent def)
                 })
         | InlinePath input ->
-            let docs =
-                match InternName.mkChecked markdownExts (Doc.id srcDoc) input with
-                | Some name -> Candidates.findDocCandidates folder srcDoc (Some name)
-                | None when input.IsEmpty() -> Candidates.findDocCandidates folder srcDoc None
-                | None -> Seq.empty
-
-            docs
-            |> Seq.map (fun doc -> {
-                mk (relPath doc) (inlineTarget doc) (inlineTarget doc) with
+            Candidates.findInlinePathCandidates folder srcDoc input
+            |> Seq.map (fun (doc, target) -> {
+                mk (relPath doc) target target with
                     detail = nameUnlessPath doc
             })
         | InlineAnchor(None, input) ->
             Candidates.findHeadingCandidates [ srcDoc ] input
             |> Seq.map (fun (_, heading) -> mk heading (Slug.str heading) (Slug.str heading))
         | InlineAnchor(Some path, input) ->
-            match InternName.mkChecked markdownExts (Doc.id srcDoc) path with
-            | None -> Seq.empty
-            | Some name ->
-                let docs = Candidates.findDocCandidates folder srcDoc (Some name)
-
-                Candidates.findHeadingCandidates docs input
-                |> Seq.map (fun (doc, heading) -> {
+            Candidates.findInlinePathCandidates folder srcDoc path
+            |> Seq.collect (fun (doc, target) ->
+                Candidates.findHeadingCandidates [ doc ] input
+                |> Seq.map (fun (_, heading) -> {
                     mk
                         $"{relPath doc} / {heading}"
-                        $"{inlineTarget doc}#{Slug.str heading}"
-                        $"{inlineTarget doc}#{heading}" with
+                        $"{target}#{Slug.str heading}"
+                        $"{target}#{heading}" with
                         detail = nameUnlessPath doc
-                })
+                }))
         | Tag input ->
             Candidates.findTagCandidates folder input
             // IDEA: since we have numUsages we could provide sort text that would sort based on usages.

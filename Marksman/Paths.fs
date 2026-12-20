@@ -290,6 +290,22 @@ module RootedRelPath =
             else
                 None
 
+    let relativeFrom (dir: RootedRelPath) (path: RootedRelPath) : RelPath =
+        let components rooted =
+            match rooted.path with
+            | Some(RelPath path) -> pathComponents path |> List.ofArray
+            | None -> []
+
+        let rec dropShared from to_ =
+            match from, to_ with
+            | x :: from, y :: to_ when x = y -> dropShared from to_
+            | _ -> from, to_
+
+        let toLeave, remaining = dropShared (components dir) (components path)
+        let leaving = toLeave |> List.map (fun _ -> "..")
+
+        RelPath(String.Join(Path.DirectorySeparatorChar, leaving @ remaining))
+
     let rootPath { root = root } = root
     let relPathForced { path = path } = path |> Option.defaultValue (RelPath ".")
 

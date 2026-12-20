@@ -353,13 +353,13 @@ module Proposal =
         // relative to the source document after `./` or `../`, from the root otherwise.
         let inlineTarget (typedPath: string) doc =
             match InternName.tryAsPath (InternName.mkUnchecked (Doc.id srcDoc) typedPath) with
-            | Some(ExactRel _) ->
-                let srcDir = IO.Path.GetDirectoryName(AbsPath.toSystem (Doc.path srcDoc))
-
+            | Some(ExactRel(src, _)) ->
                 let fromSrc =
-                    IO.Path
-                        .GetRelativePath(srcDir, AbsPath.toSystem (Doc.path doc))
-                        .Split([| '\\'; '/' |])
+                    match RootedRelPath.directory src.Path with
+                    | Some srcDir -> RootedRelPath.relativeFrom srcDir (Doc.id doc).Path
+                    | None -> Doc.pathFromRoot doc
+                    |> Rel
+                    |> LocalPath.components
                     |> Seq.map (fun part -> part.UrlEncode())
                     |> String.concat "/"
 

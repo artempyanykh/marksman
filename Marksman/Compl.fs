@@ -247,6 +247,45 @@ module Candidates =
 
         candidates |> Seq.filter (fun d -> d <> srcDoc)
 
+    /// The documents the path typed in an inline link may complete to, each with the
+    /// text it is written as. The typed path is read the way it is when resolved. After
+    /// `./` or `../` it is relative to the source document: documents are written relative.
+    /// Otherwise they are written from the root.
+    let findInlinePathCandidates
+        (folder: Folder)
+        (srcDoc: Doc)
+        (typedPath: string)
+        : seq<Doc * string> =
+        let markdownExts =
+            (Folder.configOrDefault folder).CoreMarkdownFileExtensions()
+
+        let srcPath = (Doc.id srcDoc).Path
+
+        match InternName.mkChecked markdownExts (Doc.id srcDoc) typedPath with
+        | None -> Seq.empty
+        | Some name ->
+            match InternName.tryAsPath name, RootedRelPath.directory srcPath with
+            | Some(ExactRel _), Some srcDir ->
+                let urlEncoded (parts: seq<string>) =
+                    parts |> Seq.map (fun part -> part.UrlEncode()) |> String.concat "/"
+
+                let written doc =
+                    let fromSrc =
+                        RootedRelPath.relativeFrom srcDir (Doc.id doc).Path
+                        |> Rel
+                        |> LocalPath.components
+                        |> urlEncoded
+
+                    // Without a leading dot the path would not be read as relative
+                    if fromSrc.StartsWith("../") then fromSrc else "./" + fromSrc
+
+                findDocCandidates folder srcDoc (Some name)
+                |> Seq.map (fun doc -> doc, written doc)
+            | _ ->
+                findDocCandidates folder srcDoc (Some name)
+                |> Seq.map (fun doc ->
+                    doc, (Doc.pathFromRoot doc |> RelPath.toSystem).AbsPathUrlEncode())
+
     let findHeadingCandidates (targetDocs: seq<Doc>) (headingPart: string) : seq<Doc * string> =
         let inputSlug = Slug.ofString headingPart
 
@@ -333,24 +372,6 @@ module Proposal =
 
         let relPath doc = Doc.pathFromRoot doc |> RelPath.toSystem
 
-        // A document is written the way the typed path is read when it is resolved:
-        // relative to the source document after `./` or `../`, from the root otherwise.
-        let inlineTarget (typedPath: string) doc =
-            match InternName.tryAsPath (InternName.mkUnchecked (Doc.id srcDoc) typedPath) with
-            | Some(ExactRel(src, _)) ->
-                let fromSrc =
-                    match RootedRelPath.directory src.Path with
-                    | Some srcDir -> RootedRelPath.relativeFrom srcDir (Doc.id doc).Path
-                    | None -> Doc.pathFromRoot doc
-                    |> Rel
-                    |> LocalPath.components
-                    |> Seq.map (fun part -> part.UrlEncode())
-                    |> String.concat "/"
-
-                // Without a leading dot the path would not be read as relative
-                if fromSrc.StartsWith("../") then fromSrc else "./" + fromSrc
-            | _ -> (relPath doc).AbsPathUrlEncode()
-
         let nameUnlessPath doc =
             Some(Doc.name doc) |> Option.filter (fun name -> name <> relPath doc)
 
@@ -393,34 +414,25 @@ module Proposal =
                         documentation = Some(MdLinkDef.urlContent def)
                 })
         | InlinePath input ->
-            let docs =
-                match InternName.mkChecked markdownExts (Doc.id srcDoc) input with
-                | Some name -> Candidates.findDocCandidates folder srcDoc (Some name)
-                | None when input.IsEmpty() -> Candidates.findDocCandidates folder srcDoc None
-                | None -> Seq.empty
-
-            docs
-            |> Seq.map (fun doc -> {
-                mk (relPath doc) (inlineTarget input doc) (inlineTarget input doc) with
+            Candidates.findInlinePathCandidates folder srcDoc input
+            |> Seq.map (fun (doc, target) -> {
+                mk (relPath doc) target target with
                     detail = nameUnlessPath doc
             })
         | InlineAnchor(None, input) ->
             Candidates.findHeadingCandidates [ srcDoc ] input
             |> Seq.map (fun (_, heading) -> mk heading (Slug.str heading) (Slug.str heading))
         | InlineAnchor(Some path, input) ->
-            match InternName.mkChecked markdownExts (Doc.id srcDoc) path with
-            | None -> Seq.empty
-            | Some name ->
-                let docs = Candidates.findDocCandidates folder srcDoc (Some name)
-
-                Candidates.findHeadingCandidates docs input
-                |> Seq.map (fun (doc, heading) -> {
+            Candidates.findInlinePathCandidates folder srcDoc path
+            |> Seq.collect (fun (doc, target) ->
+                Candidates.findHeadingCandidates [ doc ] input
+                |> Seq.map (fun (_, heading) -> {
                     mk
                         $"{relPath doc} / {heading}"
-                        $"{inlineTarget path doc}#{Slug.str heading}"
-                        $"{inlineTarget path doc}#{heading}" with
+                        $"{target}#{Slug.str heading}"
+                        $"{target}#{heading}" with
                         detail = nameUnlessPath doc
-                })
+                }))
         | Tag input ->
             Candidates.findTagCandidates folder input
             // IDEA: since we have numUsages we could provide sort text that would sort based on usages.

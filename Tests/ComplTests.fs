@@ -540,6 +540,7 @@ module Candidates =
                     "[g](./sibling.md#"
                     "[h](./my"
                     "[text](./si)"
+                    "[i](./SI"
                 |]
             )
 
@@ -562,15 +563,11 @@ module Candidates =
                 "(1,0)-(1,6): [a](./my%20notes.md) / [a](./my%20notes.md)"
                 "(1,0)-(1,6): [a](./sibling.md) / [a](./sibling.md)"
                 "(1,0)-(1,6): [a](./sub/nested.md) / [a](./sub/nested.md)"
-                "(1,0)-(1,6): [a](../top.md) / [a](../top.md)"
             ]
 
         [<Fact>]
         let parentDirectory () =
             checkCandidates folder src "[b](../<|>" [
-                "(2,0)-(2,7): [b](./my%20notes.md) / [b](./my%20notes.md)"
-                "(2,0)-(2,7): [b](./sibling.md) / [b](./sibling.md)"
-                "(2,0)-(2,7): [b](./sub/nested.md) / [b](./sub/nested.md)"
                 "(2,0)-(2,7): [b](../top.md) / [b](../top.md)"
             ]
 
@@ -616,6 +613,12 @@ module Candidates =
         let finishedLink () =
             checkCandidates folder src "[text](./si<|>)" [
                 "(9,7)-(9,11): ./sibling.md / ./sibling.md"
+            ]
+
+        [<Fact>]
+        let relativePathIgnoresCase () =
+            checkCandidates folder src "[i](./SI<|>" [
+                "(10,0)-(10,8): [i](./sibling.md) / [i](./sibling.md)"
             ]
 
     module InsideFinishedLinks =

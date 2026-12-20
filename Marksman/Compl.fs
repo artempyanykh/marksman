@@ -249,8 +249,9 @@ module Candidates =
 
     /// The documents the path typed in an inline link may complete to, each with the
     /// text it is written as. The typed path is read the way it is when resolved. After
-    /// `./` or `../` it is relative to the source document: documents are written relative.
-    /// Otherwise they are written from the root.
+    /// `./` or `../` it is relative to the source document: documents are written relative,
+    /// and only those are offered whose path continues the typed one. Otherwise documents
+    /// match loosely and are written from the root.
     let findInlinePathCandidates
         (folder: Folder)
         (srcDoc: Doc)
@@ -279,8 +280,16 @@ module Candidates =
                     // Without a leading dot the path would not be read as relative
                     if fromSrc.StartsWith("../") then fromSrc else "./" + fromSrc
 
-                findDocCandidates folder srcDoc (Some name)
+                // The typed path may or may not be encoded
+                let typed =
+                    typedPath.Split('/')
+                    |> Seq.map (fun part -> part.UrlDecode())
+                    |> urlEncoded
+
+                findDocCandidates folder srcDoc None
                 |> Seq.map (fun doc -> doc, written doc)
+                |> Seq.filter (fun (_, written) ->
+                    written.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
             | _ ->
                 findDocCandidates folder srcDoc (Some name)
                 |> Seq.map (fun doc ->

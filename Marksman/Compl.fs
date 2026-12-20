@@ -247,23 +247,7 @@ module Candidates =
 
         candidates |> Seq.filter (fun d -> d <> srcDoc)
 
-    let findHeadingCandidates
-        (folder: Folder)
-        (srcDoc: Doc)
-        (destPart: option<InternName>)
-        (headingPart: string)
-        : seq<Doc * string> =
-        let targetDocs =
-            destPart
-            |> Option.map (FileLink.filterFuzzyMatchingDocs folder)
-            |> Option.defaultValue [ srcDoc ]
-
-        let targetDocs =
-            if destPart.IsSome then
-                targetDocs |> Seq.filter (fun d -> d <> srcDoc)
-            else
-                targetDocs
-
+    let findHeadingCandidates (targetDocs: seq<Doc>) (headingPart: string) : seq<Doc * string> =
         let inputSlug = Slug.ofString headingPart
 
         let matchingHeadings destDoc =
@@ -380,14 +364,16 @@ module Proposal =
                     detail = Some(relPath doc)
             })
         | WikiHeading(None, input) ->
-            Candidates.findHeadingCandidates folder srcDoc None input
+            Candidates.findHeadingCandidates [ srcDoc ] input
             |> Seq.map (fun (_, heading) ->
                 let text = "#" + WikiEncoded.raw (WikiEncoded.encode heading)
                 mk heading text text)
         | WikiHeading(Some typedDoc, input) ->
             let name = InternName.mkUnchecked (Doc.id srcDoc) typedDoc
 
-            Candidates.findHeadingCandidates folder srcDoc (Some name) input
+            let docs = Candidates.findDocCandidates folder srcDoc (Some name)
+
+            Candidates.findHeadingCandidates docs input
             |> Seq.map (fun (doc, heading) -> {
                 mk
                     $"{Doc.name doc} / {heading}"
@@ -419,13 +405,15 @@ module Proposal =
                     detail = nameUnlessPath doc
             })
         | InlineAnchor(None, input) ->
-            Candidates.findHeadingCandidates folder srcDoc None input
+            Candidates.findHeadingCandidates [ srcDoc ] input
             |> Seq.map (fun (_, heading) -> mk heading (Slug.str heading) (Slug.str heading))
         | InlineAnchor(Some path, input) ->
             match InternName.mkChecked markdownExts (Doc.id srcDoc) path with
             | None -> Seq.empty
             | Some name ->
-                Candidates.findHeadingCandidates folder srcDoc (Some name) input
+                let docs = Candidates.findDocCandidates folder srcDoc (Some name)
+
+                Candidates.findHeadingCandidates docs input
                 |> Seq.map (fun (doc, heading) -> {
                     mk
                         $"{relPath doc} / {heading}"

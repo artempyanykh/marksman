@@ -8,7 +8,6 @@ type UrlEncoded = UrlEncoded of string
 
 module UrlEncoded =
     val mkUnchecked: string -> UrlEncoded
-    val encode: string -> UrlEncoded
     val decode: UrlEncoded -> string
     val raw: UrlEncoded -> string
 
@@ -22,9 +21,6 @@ module WikiEncoded =
     val encodeAsString: string -> string
 
 type FolderId = UriWith<RootPath>
-
-module FolderId =
-    val ofUri: DocumentUri -> FolderId
 
 [<Struct>]
 [<CustomEquality; CustomComparison>]
@@ -53,11 +49,8 @@ module InternPath =
 module InternName =
     val mkUnchecked: DocId -> string -> InternName
     val mkChecked: exts: seq<string> -> DocId -> name: string -> option<InternName>
-    val name: InternName -> string
     val slug: InternName -> Slug
-    val src: InternName -> DocId
     val tryAsPath: InternName -> option<InternPath>
-    val asPath: InternName -> InternPath
 
 /// Names by which references can address a document. A reference depends on
 /// every alias through which a matching document could become visible.

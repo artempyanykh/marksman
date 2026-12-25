@@ -111,12 +111,6 @@ type Text = {
 
         (before, after)
 
-    member this.CharAt(p: Position) : char =
-        let off = this.lineMap.FindOffset(p)
-        this.content[off]
-
-    member this.CharAt(off: int) : char = this.content[off]
-
     member this.LineContentOffsets(line: int) : LineRange =
         let start, end_ = this.lineMap.Map[line]
 
@@ -264,47 +258,6 @@ module Cursor =
 
     let backwardChar c = backward c |> Option.map char
 
-    let forwardChar c = forward c |> Option.map char
-
-    let forwardChar2 c =
-        let char1 = char c
-        let char2 = forward c |> Option.map char
-        char2 |> Option.map (fun x -> char1, x)
-
-    let backwardChar2 c =
-        let char1 = char c
-        let char2 = backward c |> Option.map char
-        char2 |> Option.map (fun x -> x, char1)
-
-    let forwardCharN n c =
-        let rec loop acc n cursor : option<list<char>> =
-            if n = 0 then
-                Some acc
-            else
-                match cursor with
-                | None -> None
-                | Some cursor -> loop ((char cursor) :: acc) (n - 1) (forward cursor)
-
-        loop [] n c |> Option.map List.rev
-
-
-    let backwardN n c =
-        let mutable res = backward c
-        let mutable i = 1
-
-        while i < n && res.IsSome do
-            res <- Option.bind backward res
-
-        res
-
-    let forwardN n c =
-        let mutable res = forward c
-        let mutable i = 1
-
-        while i < n && res.IsSome do
-            res <- Option.bind forward res
-
-        res
 
     let toSpan c : Span = { c.span with start = c.pos }
 
@@ -350,14 +303,6 @@ module Span =
             else
                 None
 
-    let forward span : option<Span> =
-        if span.start < span.end_ then
-            Some { span with start = span.start + 1 }
-        else
-            None
-
-    let startChar = startCursor >> (Option.map Cursor.char)
-
 type Line = {
     text: Text
     line: int
@@ -377,15 +322,9 @@ module Line =
 
         { text = line.text; start = start; end_ = end_ }
 
-    let toCursor = toSpan >> Span.startCursor
-
     let toCursorAt (pos: Position) (line: Line) = toSpan line |> Span.toCursorAt pos
 
-    let startChar = toSpan >> Span.startChar
-
     let range = toSpan >> Span.range
-
-    let startCursor = toSpan >> Span.startCursor
 
     let endCursor = toSpan >> Span.endCursor
 

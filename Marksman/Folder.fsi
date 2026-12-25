@@ -46,7 +46,6 @@ module Folder =
     /// An exact file path wins; a path without an exact match returns a document
     /// only when its canonical path identifies exactly one document.
     val tryFindDocByRelPath: RelPath -> Folder -> option<Doc>
-    val tryFindDocByUrl: string -> Folder -> option<Doc>
     val findDocById: DocId -> Folder -> Doc
     val filterDocsBySlug: Slug -> Folder -> seq<Doc>
     /// Return all path candidates, including documents with the same canonical path.

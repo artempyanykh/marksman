@@ -647,15 +647,6 @@ module Folder =
             else
                 None
 
-    let tryFindDocByUrl (folderRelUrl: string) (folder: Folder) : option<Doc> =
-        let urlEncoded = folderRelUrl.AbsPathUrlEncode()
-
-        let isMatchingDoc (doc: Doc) =
-            let docUrl = (RelPath.toSystem doc.RelPath).AbsPathUrlEncode()
-            docUrl = urlEncoded
-
-        docs folder |> Seq.tryFind isMatchingDoc
-
     let docCount folder : int =
         match folder.data with
         | SingleFile _ -> 1

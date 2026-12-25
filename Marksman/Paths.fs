@@ -66,45 +66,10 @@ let pathComponents (path: string) =
     let components = path.Split([| '\\'; '/' |])
     Array.filter (String.IsNullOrEmpty >> not) components
 
-type Platform =
-    | Unix
-    | Win
-
-type DirSeparator =
-    | Forward
-    | Backward
-
-module DirSeparator =
-    let sepChar =
-        function
-        | Forward -> '/'
-        | Backward -> '\\'
-
-    let sepString =
-        function
-        | Forward -> "/"
-        | Backward -> "\\"
-
-    let platformSep =
-        if RuntimeInformation.IsOSPlatform(OSPlatform.Windows) then
-            Backward
-        else
-            Forward
-
 [<Struct>]
-type AbsPath =
-    | AbsPath of string
+type AbsPath = AbsPath of string
 
-    member this.GetDirectoryName() : AbsPath =
-        let (AbsPath raw) = this
-        AbsPath(Path.GetDirectoryName(raw))
-
-and [<Struct>] RelPath =
-    | RelPath of string
-
-    member this.GetDirectoryName() : AbsPath =
-        let (RelPath raw) = this
-        AbsPath(Path.GetDirectoryName(raw))
+and [<Struct>] RelPath = RelPath of string
 
 and LocalPath =
     | Abs of AbsPath
@@ -150,8 +115,6 @@ module AbsPath =
 
     let resolve (AbsPath raw) = Path.GetFullPath(raw) |> AbsPath
 
-    let contains (AbsPath outer) (AbsPath inner) = inner.StartsWith(outer)
-
     let filename (AbsPath sys) = Path.GetFileName(sys)
     let filenameStem (AbsPath sys) = Path.GetFileNameWithoutExtension(sys)
 
@@ -162,8 +125,6 @@ module RelPath =
     let filenameStem (RelPath p) = Path.GetFileNameWithoutExtension(p)
 
     let directory (RelPath p) = Path.GetDirectoryName(p) |> RelPath
-
-    let hasExtension (RelPath p) = Path.GetExtension(p).IsEmpty() |> not
 
 
 module LocalPath =
@@ -186,30 +147,9 @@ module LocalPath =
         | Abs _ -> true
         | Rel _ -> false
 
-    let asAbsolute =
-        function
-        | Abs path -> path
-        | Rel path -> failwith $"Path {path} is not absolute"
-
-    let isRelative =
-        function
-        | Abs _ -> false
-        | Rel _ -> true
-
     let components path = toSystem path |> pathComponents
 
     let hasDotComponents path = components path |> Array.exists (fun x -> x = "." || x = "..")
-
-    let ofComponents comps =
-        assert (Array.length comps > 0)
-
-        let sysPath =
-            if comps[0] = "/" then
-                "/" + String.Join(Path.DirectorySeparatorChar, comps[1..])
-            else
-                String.Join(Path.DirectorySeparatorChar, comps)
-
-        ofSystem sysPath
 
     // TODO: this is pretty ridiculous. Think of a better way.
     let dominatingDirectorySeparator path =
@@ -275,14 +215,6 @@ module LocalPath =
             | Rel _ -> Rel(RelPath sysComb)
             | Abs _ -> Abs(AbsPath sysComb)
 
-    let filename path = Path.GetFileName(toSystem path)
-
-    let filenameStem path = Path.GetFileNameWithoutExtension(toSystem path)
-
-    let directory path =
-        let dir = Path.GetDirectoryName(toSystem path)
-        ofSystem dir
-
 [<Struct>]
 type RootPath =
     | RootPath of AbsPath
@@ -292,11 +224,9 @@ type RootPath =
         path
 
 module RootPath =
-    let ofPath path = RootPath path
     let toLocal (RootPath p) = Abs p
     let toAbs (RootPath p) = p
     let toSystem (RootPath p) = AbsPath.toSystem p
-    let toUri (RootPath p) = AbsPath.toUri p
     let resolve (RootPath p) = AbsPath.resolve p
     let append (RootPath p) relPath = AbsPath.append p relPath
     let appendFile (RootPath p) filename = AbsPath.appendFile p filename
@@ -316,7 +246,6 @@ module RootPath =
                 || isSeparator enclosed[enclosing.Length])
 
     let filename (RootPath p) = AbsPath.filename p
-    let filenameStem (RootPath p) = AbsPath.filenameStem p
 
 [<Struct>]
 type RootedRelPath = { root: RootPath; path: option<RelPath> }
@@ -344,7 +273,6 @@ module RootedRelPath =
     let toSystem path = toAbs path |> AbsPath.toSystem
     let toUri path = LocalPath.toUri (toLocal path)
     let filename path = Path.GetFileName(toSystem path)
-    let filenameStem path = Path.GetFileNameWithoutExtension(toSystem path)
 
     let directory rooted =
         let mkDir relPath =

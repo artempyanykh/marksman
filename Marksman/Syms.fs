@@ -47,10 +47,6 @@ type Ref =
     member this.AsString = this.ToString()
 
 module Ref =
-    let isIntra =
-        function
-        | IntraRef _ -> true
-        | _ -> false
 
     let isCross =
         function
@@ -94,10 +90,6 @@ type Def =
     member this.AsString = this.ToString()
 
 module Def =
-    let isDoc =
-        function
-        | Doc -> true
-        | _ -> false
 
     let isTitle =
         function
@@ -144,12 +136,6 @@ type Scope =
 
     member this.CompactFormat = this.ToString()
 
-module Scope =
-    let asDoc =
-        function
-        | Scope.Doc id -> Some id
-        | Scope.Global -> None
-
 type ScopedSym = Scope * Sym
 
 module ScopedSym =
@@ -177,12 +163,6 @@ module Sym =
         | Sym.Ref _
         | Sym.Def _ -> None
 
-    let isDoc sym = asDef sym |> Option.exists Def.isDoc
-
-    let isTitle sym = asDef sym |> Option.exists Def.isTitle
-
     let isRefWithExplicitDoc sym = asRef sym |> Option.exists Ref.isCross
-
-    let scoped (scope: Scope) (sym: Sym) = scope, sym
 
     let scopedToDoc (docId: DocId) (sym: Sym) = Scope.Doc docId, sym

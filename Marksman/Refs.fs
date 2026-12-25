@@ -13,21 +13,6 @@ open Marksman.Folder
 open Marksman.Structure
 open Marksman.Syms
 
-type InternNameNode = Cst.Node<InternName>
-
-module InternNameNode =
-    let ofWikiUnchecked (src: DocId) (node: Cst.WikiEncodedNode) : InternNameNode =
-        let name = InternName.mkUnchecked src (WikiEncoded.decode node.data)
-        { text = node.text; range = node.range; data = name }
-
-    let ofUrlChecked
-        (configuredExts: seq<string>)
-        (src: DocId)
-        ({ text = text; range = range; data = data }: Cst.UrlEncodedNode)
-        : option<InternNameNode> =
-        InternName.mkChecked configuredExts src (UrlEncoded.decode data)
-        |> Option.map (fun name -> { text = text; range = range; data = name })
-
 [<RequireQualifiedAccess>]
 type FileLinkKind =
     | FilePath
@@ -114,7 +99,6 @@ type Dest =
     | Doc of FileLink
     | Heading of DocLink * Cst.Node<Cst.Heading>
     | LinkDef of Doc * Cst.Node<Cst.MdLinkDef>
-    | Tag of Doc * Cst.Node<Cst.Tag>
 
 module Dest =
     let doc: Dest -> Doc =
@@ -122,7 +106,6 @@ module Dest =
         | Dest.Doc { doc = doc }
         | Dest.LinkDef(doc, _) -> doc
         | Dest.Heading(docLink, _) -> DocLink.doc docLink
-        | Dest.Tag(doc, _) -> doc
 
     let range: Dest -> Range =
         function
@@ -132,14 +115,12 @@ module Dest =
             |> Option.defaultWith (Doc.text doc).FullRange
         | Dest.Heading(_, heading) -> heading.range
         | Dest.LinkDef(_, linkDef) -> linkDef.range
-        | Dest.Tag(_, tag) -> tag.range
 
     let scope: Dest -> Range =
         function
         | Dest.Doc { doc = doc } -> (Doc.text doc).FullRange()
         | Dest.Heading(_, heading) -> heading.data.scope
         | Dest.LinkDef(_, linkDef) -> linkDef.range
-        | Dest.Tag(_, tag) -> tag.range
 
     let uri (ref: Dest) : DocumentUri = doc ref |> Doc.uri
 

@@ -145,8 +145,6 @@ module Doc =
 
     let cst (doc: Doc) : Cst = doc.structure.Cst
 
-    let ast (doc: Doc) : Ast.Ast = doc.structure.Ast
-
     let name (doc: Doc) : string =
         match title doc with
         | Some { data = hd } -> Heading.name hd

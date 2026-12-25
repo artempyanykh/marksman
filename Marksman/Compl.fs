@@ -247,23 +247,55 @@ module Candidates =
 
         candidates |> Seq.filter (fun d -> d <> srcDoc)
 
-    let findHeadingCandidates
+    /// The documents the path typed in an inline link may complete to, each with the
+    /// text it is written as. The typed path is read the way it is when resolved. After
+    /// `./` or `../` it is relative to the source document: documents are written relative,
+    /// and only those are offered whose path continues the typed one. Otherwise documents
+    /// match loosely and are written from the root.
+    let findInlinePathCandidates
         (folder: Folder)
         (srcDoc: Doc)
-        (destPart: option<InternName>)
-        (headingPart: string)
+        (typedPath: string)
         : seq<Doc * string> =
-        let targetDocs =
-            destPart
-            |> Option.map (FileLink.filterFuzzyMatchingDocs folder)
-            |> Option.defaultValue [ srcDoc ]
+        let markdownExts =
+            (Folder.configOrDefault folder).CoreMarkdownFileExtensions()
 
-        let targetDocs =
-            if destPart.IsSome then
-                targetDocs |> Seq.filter (fun d -> d <> srcDoc)
-            else
-                targetDocs
+        let srcPath = (Doc.id srcDoc).Path
 
+        match InternName.mkChecked markdownExts (Doc.id srcDoc) typedPath with
+        | None -> Seq.empty
+        | Some name ->
+            match InternName.tryAsPath name, RootedRelPath.directory srcPath with
+            | Some(ExactRel _), Some srcDir ->
+                let urlEncoded (parts: seq<string>) =
+                    parts |> Seq.map (fun part -> part.UrlEncode()) |> String.concat "/"
+
+                let written doc =
+                    let fromSrc =
+                        RootedRelPath.relativeFrom srcDir (Doc.id doc).Path
+                        |> Rel
+                        |> LocalPath.components
+                        |> urlEncoded
+
+                    // Without a leading dot the path would not be read as relative
+                    if fromSrc.StartsWith("../") then fromSrc else "./" + fromSrc
+
+                // The typed path may or may not be encoded
+                let typed =
+                    typedPath.Split('/')
+                    |> Seq.map (fun part -> part.UrlDecode())
+                    |> urlEncoded
+
+                findDocCandidates folder srcDoc None
+                |> Seq.map (fun doc -> doc, written doc)
+                |> Seq.filter (fun (_, written) ->
+                    written.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+            | _ ->
+                findDocCandidates folder srcDoc (Some name)
+                |> Seq.map (fun doc ->
+                    doc, (Doc.pathFromRoot doc |> RelPath.toSystem).AbsPathUrlEncode())
+
+    let findHeadingCandidates (targetDocs: seq<Doc>) (headingPart: string) : seq<Doc * string> =
         let inputSlug = Slug.ofString headingPart
 
         let matchingHeadings destDoc =
@@ -362,14 +394,16 @@ module Proposal =
                     detail = Some(relPath doc)
             })
         | WikiHeading(None, input) ->
-            Candidates.findHeadingCandidates folder srcDoc None input
+            Candidates.findHeadingCandidates [ srcDoc ] input
             |> Seq.map (fun (_, heading) ->
                 let text = "#" + WikiEncoded.raw (WikiEncoded.encode heading)
                 mk heading text text)
         | WikiHeading(Some typedDoc, input) ->
             let name = InternName.mkUnchecked (Doc.id srcDoc) typedDoc
 
-            Candidates.findHeadingCandidates folder srcDoc (Some name) input
+            let docs = Candidates.findDocCandidates folder srcDoc (Some name)
+
+            Candidates.findHeadingCandidates docs input
             |> Seq.map (fun (doc, heading) -> {
                 mk
                     $"{Doc.name doc} / {heading}"
@@ -389,34 +423,25 @@ module Proposal =
                         documentation = Some(MdLinkDef.urlContent def)
                 })
         | InlinePath input ->
-            let docs =
-                match InternName.mkChecked markdownExts (Doc.id srcDoc) input with
-                | Some name -> Candidates.findDocCandidates folder srcDoc (Some name)
-                | None when input.IsEmpty() -> Candidates.findDocCandidates folder srcDoc None
-                | None -> Seq.empty
-
-            docs
-            |> Seq.map (fun doc ->
-                let encoded = (relPath doc).AbsPathUrlEncode()
-                { mk (relPath doc) encoded encoded with detail = nameUnlessPath doc })
+            Candidates.findInlinePathCandidates folder srcDoc input
+            |> Seq.map (fun (doc, target) -> {
+                mk (relPath doc) target target with
+                    detail = nameUnlessPath doc
+            })
         | InlineAnchor(None, input) ->
-            Candidates.findHeadingCandidates folder srcDoc None input
+            Candidates.findHeadingCandidates [ srcDoc ] input
             |> Seq.map (fun (_, heading) -> mk heading (Slug.str heading) (Slug.str heading))
         | InlineAnchor(Some path, input) ->
-            match InternName.mkChecked markdownExts (Doc.id srcDoc) path with
-            | None -> Seq.empty
-            | Some name ->
-                Candidates.findHeadingCandidates folder srcDoc (Some name) input
-                |> Seq.map (fun (doc, heading) ->
-                    let encoded = (relPath doc).AbsPathUrlEncode()
-
-                    {
-                        mk
-                            $"{relPath doc} / {heading}"
-                            $"{encoded}#{Slug.str heading}"
-                            $"{encoded}#{heading}" with
-                            detail = nameUnlessPath doc
-                    })
+            Candidates.findInlinePathCandidates folder srcDoc path
+            |> Seq.collect (fun (doc, target) ->
+                Candidates.findHeadingCandidates [ doc ] input
+                |> Seq.map (fun (_, heading) -> {
+                    mk
+                        $"{relPath doc} / {heading}"
+                        $"{target}#{Slug.str heading}"
+                        $"{target}#{heading}" with
+                        detail = nameUnlessPath doc
+                }))
         | Tag input ->
             Candidates.findTagCandidates folder input
             // IDEA: since we have numUsages we could provide sort text that would sort based on usages.

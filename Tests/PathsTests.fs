@@ -75,6 +75,46 @@ module RootPathTests =
     let contains_notASiblingSharingThePrefix () =
         Assert.False(RootPath.contains root (abs [ "w"; "notes-archive"; "doc.md" ]))
 
+module RootedRelPathTests =
+    let private folderId = Helpers.dummyRootPath [ "w" ] |> Helpers.mkFolderId
+
+    let private rooted comps =
+        (Helpers.mkDocId folderId (Helpers.dummyRootPath ("w" :: comps))).Path
+
+    let private relativeFrom fileInDir path =
+        let dir = RootedRelPath.directory (rooted fileInDir) |> Option.get
+
+        RootedRelPath.relativeFrom dir (rooted path)
+        |> Rel
+        |> LocalPath.components
+        |> List.ofArray
+
+    [<Fact>]
+    let relativeFrom_sameDirectory () =
+        Assert.Equal<list<string>>([ "b.md" ], relativeFrom [ "notes"; "a.md" ] [ "notes"; "b.md" ])
+
+    [<Fact>]
+    let relativeFrom_subdirectory () =
+        Assert.Equal<list<string>>(
+            [ "sub"; "b.md" ],
+            relativeFrom [ "notes"; "a.md" ] [ "notes"; "sub"; "b.md" ]
+        )
+
+    [<Fact>]
+    let relativeFrom_parentDirectory () =
+        Assert.Equal<list<string>>([ ".."; "b.md" ], relativeFrom [ "notes"; "a.md" ] [ "b.md" ])
+
+    [<Fact>]
+    let relativeFrom_otherBranch () =
+        Assert.Equal<list<string>>(
+            [ ".."; ".."; "other"; "b.md" ],
+            relativeFrom [ "notes"; "sub"; "a.md" ] [ "other"; "b.md" ]
+        )
+
+    [<Fact>]
+    let relativeFrom_rootDirectory () =
+        Assert.Equal<list<string>>([ "notes"; "b.md" ], relativeFrom [ "a.md" ] [ "notes"; "b.md" ])
+
 module PathUriTests =
     [<Fact>]
     let testWinPathFromUri () =

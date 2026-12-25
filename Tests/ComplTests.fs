@@ -525,6 +525,102 @@ module Candidates =
             "(1,7)-(1,13): /my%20notes.md / /my%20notes.md"
         ]
 
+    module InlinePathStyle =
+        let src =
+            FakeDoc.Mk(
+                path = "notes/src.md",
+                contentLines = [|
+                    "# Src"
+                    "[a](./"
+                    "[b](../"
+                    "[c](./sub/"
+                    "[d](../to"
+                    "[e](/no"
+                    "[f](si"
+                    "[g](./sibling.md#"
+                    "[h](./my"
+                    "[text](./si)"
+                    "[i](./SI"
+                |]
+            )
+
+        let sibling =
+            FakeDoc.Mk(path = "notes/sibling.md", contentLines = [| "# Sibling"; "## Part" |])
+
+        let nested =
+            FakeDoc.Mk(path = "notes/sub/nested.md", contentLines = [| "# Nested" |])
+
+        let top = FakeDoc.Mk(path = "top.md", contentLines = [| "# Top" |])
+
+        let spaced =
+            FakeDoc.Mk(path = "notes/my notes.md", contentLines = [| "# Spaced" |])
+
+        let folder = FakeFolder.Mk([ src; sibling; nested; top; spaced ])
+
+        [<Fact>]
+        let sameDirectory () =
+            checkCandidates folder src "[a](./<|>" [
+                "(1,0)-(1,6): [a](./my%20notes.md) / [a](./my%20notes.md)"
+                "(1,0)-(1,6): [a](./sibling.md) / [a](./sibling.md)"
+                "(1,0)-(1,6): [a](./sub/nested.md) / [a](./sub/nested.md)"
+            ]
+
+        [<Fact>]
+        let parentDirectory () =
+            checkCandidates folder src "[b](../<|>" [
+                "(2,0)-(2,7): [b](../top.md) / [b](../top.md)"
+            ]
+
+        [<Fact>]
+        let subdirectory () =
+            checkCandidates folder src "[c](./sub/<|>" [
+                "(3,0)-(3,10): [c](./sub/nested.md) / [c](./sub/nested.md)"
+            ]
+
+        [<Fact>]
+        let parentDirectoryWithName () =
+            checkCandidates folder src "[d](../to<|>" [
+                "(4,0)-(4,9): [d](../top.md) / [d](../top.md)"
+            ]
+
+        [<Fact>]
+        let fromRoot () =
+            checkCandidates folder src "[e](/no<|>" [
+                "(5,0)-(5,7): [e](/notes/my%20notes.md) / [e](/notes/my%20notes.md)"
+                "(5,0)-(5,7): [e](/notes/sibling.md) / [e](/notes/sibling.md)"
+                "(5,0)-(5,7): [e](/notes/sub/nested.md) / [e](/notes/sub/nested.md)"
+            ]
+
+        [<Fact>]
+        let bareName () =
+            checkCandidates folder src "[f](si<|>" [
+                "(6,0)-(6,6): [f](/notes/sibling.md) / [f](/notes/sibling.md)"
+            ]
+
+        [<Fact>]
+        let anchorOfRelativePath () =
+            checkCandidates folder src "[g](./sibling.md#<|>" [
+                "(7,0)-(7,17): [g](./sibling.md#part) / [g](./sibling.md#Part)"
+            ]
+
+        [<Fact>]
+        let encodedRelativePath () =
+            checkCandidates folder src "[h](./my<|>" [
+                "(8,0)-(8,8): [h](./my%20notes.md) / [h](./my%20notes.md)"
+            ]
+
+        [<Fact>]
+        let finishedLink () =
+            checkCandidates folder src "[text](./si<|>)" [
+                "(9,7)-(9,11): ./sibling.md / ./sibling.md"
+            ]
+
+        [<Fact>]
+        let relativePathIgnoresCase () =
+            checkCandidates folder src "[i](./SI<|>" [
+                "(10,0)-(10,8): [i](./sibling.md) / [i](./sibling.md)"
+            ]
+
     module InsideFinishedLinks =
         let doc1 =
             FakeDoc.Mk(

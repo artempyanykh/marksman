@@ -15,7 +15,6 @@ open FSharpPlus.GenericBuilders
 open Marksman.Config
 open Marksman.Cst
 open Marksman.Diag
-open Marksman.Index
 open Marksman.Misc
 open Marksman.Names
 open Marksman.Paths
@@ -820,7 +819,7 @@ type MarksmanServer(client: MarksmanClient) =
                 monad' {
                     let! folder, srcDoc = State.tryFindFolderAndDoc docUri state
 
-                    let! atPos = Doc.index srcDoc |> Index.linkAtPos par.Position
+                    let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
                     let refs = Dest.tryResolveElement folder srcDoc atPos
 
                     let locs =
@@ -847,7 +846,7 @@ type MarksmanServer(client: MarksmanClient) =
                 monad {
                     let! folder, srcDoc = State.tryFindFolderAndDoc docUri state
 
-                    let! atPos = Doc.index srcDoc |> Index.linkAtPos par.Position
+                    let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
                     // NOTE: Due to ambiguity there may be several sources for hover. Since hover
                     // request requires a single result we return the first. When links are not
                     // ambiguous this is OK, otherwise the author is to blame for ambiguity anyway.
@@ -905,7 +904,7 @@ type MarksmanServer(client: MarksmanClient) =
             let tokens =
                 monad' {
                     let! _, doc = State.tryFindFolderAndDoc docPath state
-                    let data = Semato.Token.ofIndexEncoded (Doc.index doc)
+                    let data = Semato.Token.ofCstEncoded (Doc.cst doc)
                     { ResultId = None; Data = data }
                 }
 
@@ -920,7 +919,7 @@ type MarksmanServer(client: MarksmanClient) =
             let tokens =
                 monad' {
                     let! _, doc = State.tryFindFolderAndDoc docPath state
-                    let data = Semato.Token.ofIndexEncodedInRange (Doc.index doc) range
+                    let data = Semato.Token.ofCstEncodedInRange (Doc.cst doc) range
                     { ResultId = None; Data = data }
                 }
 

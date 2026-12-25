@@ -4,7 +4,6 @@ open Ionide.LanguageServerProtocol.Types
 open Ionide.LanguageServerProtocol.Logging
 
 open Marksman.Cst
-open Marksman.Index
 open Marksman.Misc
 open Marksman.Text
 open Marksman.Doc
@@ -47,25 +46,40 @@ module TableOfContents =
 
     let logger = LogProvider.getLoggerByName "TocAgent"
 
-    let mk (includeLevels: array<int>) (index: Marksman.Index.Index) : option<TableOfContents> =
+    let mk (includeLevels: array<int>) (cst: Cst) : option<TableOfContents> =
+        let allHeadings =
+            Cst.elements cst
+            |> Array.choose Element.asHeading
+            |> Array.map Node.data
+
         let headings =
-            index.headings
-            |> Array.map (fun x -> x.data)
+            allHeadings
             |> Array.filter (fun h -> Array.contains h.level includeLevels)
 
-        if Array.isEmpty index.headings then
+        if Array.isEmpty allHeadings then
             None
         else
             Some { entries = Array.map Entry.fromHeading headings }
 
     let insertionPoint (doc: Doc) : InsertionPoint =
-        let index = Doc.index doc
+        let elements = Doc.cst doc |> Cst.elements
 
-        match (Array.toList index.titles) with
+        let titles =
+            elements
+            |> Array.choose Element.asHeading
+            |> Array.filter (fun h -> Heading.isTitle h.data)
+
+        match titles with
         // if there's only a single title
-        | [ singleTitle ] -> After singleTitle.range
+        | [| singleTitle |] -> After singleTitle.range
         | _ ->
-            match index.yamlFrontMatter with
+            let yamlFrontMatter =
+                elements
+                |> Array.tryPick (function
+                    | YML yml -> Some yml
+                    | _ -> None)
+
+            match yamlFrontMatter with
             | None -> DocumentBeginning
             | Some yml -> After yml.range
 

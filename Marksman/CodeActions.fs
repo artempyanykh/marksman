@@ -10,7 +10,6 @@ open Marksman.Misc
 open Marksman.Paths
 open Marksman.Names
 open Marksman.Doc
-open Marksman.Index
 open Marksman.Folder
 open Marksman.Refs
 open Marksman.Toc
@@ -50,7 +49,7 @@ let createFile newFileUri : WorkspaceEdit =
     }
 
 let tableOfContentsInner (includeLevels: array<int>) (doc: Doc) : DocumentAction option =
-    match TableOfContents.mk includeLevels (Doc.index doc) with
+    match TableOfContents.mk includeLevels (Doc.cst doc) with
     | Some toc ->
         let rendered = TableOfContents.render toc
         let existingRange = TableOfContents.detect (Doc.text doc)
@@ -145,7 +144,7 @@ let createMissingFile
     let pos = range.Start
 
     monad' {
-        let! atPos = Doc.index doc |> Index.linkAtPos pos
+        let! atPos = Doc.cst doc |> Cst.Cst.linkAtPos pos
 
         // Check only the document part: a missing section still belongs to an
         // existing file and must not offer a create-file action.

@@ -12,7 +12,6 @@ open Marksman.Refs
 open Marksman.Text
 open Marksman.Cst
 open Marksman.Doc
-open Marksman.Index
 open Marksman.Config
 open Marksman.Folder
 
@@ -712,9 +711,13 @@ module Candidates =
         let inputSlug = Slug.ofString headingPart
 
         let matchingHeadings destDoc =
-            Doc.index >> Index.headings <| destDoc
-            // We are not interested in completing titles as headings
-            |> Seq.filter (fun { data = h } -> Heading.isTitle h |> not)
+            seq {
+                for sym, els in Structure.Structure.symbolsWithConcrete (Doc.structure destDoc) do
+                    match sym with
+                    // We are not interested in completing titles as headings
+                    | Syms.Sym.Def(Syms.Header _) -> yield! els |> Seq.choose Element.asHeading
+                    | _ -> ()
+            }
             |> Seq.map (fun { data = h } -> Heading.name h)
             |> Seq.filter (fun h -> Slug.isSubSequence inputSlug (Slug.ofString h))
             // There may be several headings with the same name.
@@ -729,37 +732,45 @@ module Candidates =
         targetDocs |> Seq.collect prepareForDoc
 
     let findLinkDefCandidates (_folder: Folder) (srcDoc: Doc) (input: string) : seq<MdLinkDef> =
-        Index.filterLinkDefs
-            (LinkLabel.isSubSequenceOf (LinkLabel.ofString input))
-            (Doc.index srcDoc)
+        let inputLabel = LinkLabel.ofString input
+
+        seq {
+            for sym, els in Structure.Structure.symbolsWithConcrete (Doc.structure srcDoc) do
+                match sym with
+                | Syms.Sym.Def(Syms.LinkDef label) when LinkLabel.isSubSequenceOf inputLabel label ->
+                    yield! els |> Seq.choose Element.asLinkDef
+                | _ -> ()
+        }
+        |> Seq.sortBy Node.range
         |> Seq.map Node.data
 
     let findTagCandidates (folder: Folder) (_srcDoc: Doc) (input: string) : seq<string * int> =
-        let matchingTags =
-            seq {
-                for doc in Folder.docs folder do
-                    for tag in Index.tags (Doc.index doc) do
-                        let tagName = tag.data.name.text
+        let inputLower = input.ToLowerInvariant()
 
-                        if
-                            input.ToLowerInvariant().IsSubSequenceOf(tagName.ToLowerInvariant())
-                            && not (input.Equals(tagName))
-                        then
-                            yield tagName
-            }
-            |> Seq.countBy id
-
-        matchingTags
+        seq {
+            for doc in Folder.docs folder do
+                for sym, els in Structure.Structure.symbolsWithConcrete (Doc.structure doc) do
+                    match sym with
+                    | Syms.Sym.Tag(Syms.Tag tagName) when
+                        inputLower.IsSubSequenceOf(tagName.ToLowerInvariant())
+                        && not (input.Equals(tagName))
+                        ->
+                        // The tag is used as many times as it has elements
+                        yield tagName, Set.count els
+                    | _ -> ()
+        }
+        |> Seq.groupBy fst
+        |> Seq.map (fun (tagName, uses) -> tagName, Seq.sumBy snd uses)
 
 let findCompletableAtPos (doc: Doc) (pos: Position) : option<Completable> =
-    let link () = Doc.index doc |> Index.linkAtPos pos |> Option.map E
+    let link () = Doc.cst doc |> Cst.linkAtPos pos |> Option.map E
 
     let tag () =
-        Doc.index doc
-        |> Index.tags
+        Doc.cst doc
+        |> Cst.elements
+        |> Seq.choose Element.asTag
         // Inclusive because we want to cover cases when the cursor is right after the tag's end
-        |> Array.tryFind (fun { data = { name = name } } ->
-            (Node.range name).ContainsInclusive(pos))
+        |> Seq.tryFind (fun { data = { name = name } } -> (Node.range name).ContainsInclusive(pos))
         |> Option.map (T >> E)
 
     let partialElement () = PartialElement.inText (Doc.text doc) pos |> Option.map PE

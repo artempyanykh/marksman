@@ -9,7 +9,6 @@ open Ionide.LanguageServerProtocol.Types
 open Marksman.Misc
 open Marksman.Names
 open Marksman.Text
-open Marksman.Index
 open Marksman.Paths
 open Marksman.Structure
 
@@ -21,7 +20,6 @@ type Doc = {
     version: option<int>
     text: Text
     structure: Structure
-    index: Index
 } with
 
     member this.RootPath = RootedRelPath.rootPath this.id.Path
@@ -32,7 +30,6 @@ type Doc = {
 
     member this.Structure = this.structure
 
-    member this.Index = this.index
 
     interface IEquatable<Doc> with
         member this.Equals(other) = this.id = other.id && this.text = other.text
@@ -69,15 +66,7 @@ module Doc =
     let mk parserSettings id version text =
         try
             let structure = Parser.parse parserSettings text
-            let index = Index.ofCst (Structure.concreteElements structure)
-
-            {
-                id = id
-                version = version
-                text = text
-                structure = structure
-                index = index
-            }
+            { id = id; version = version; text = text; structure = structure }
         with exn ->
             raise (DocumentError(id.Path, exn))
 
@@ -86,14 +75,8 @@ module Doc =
 
     let withText config newText doc =
         let newStructure = Parser.parse config newText
-        let newIndex = Index.ofCst (Structure.concreteElements newStructure)
 
-        {
-            doc with
-                text = newText
-                structure = newStructure
-                index = newIndex
-        }
+        { doc with text = newText; structure = newStructure }
 
 
     let applyLspChange parserSettings (change: DidChangeTextDocumentParams) (doc: Doc) : Doc =
@@ -137,13 +120,16 @@ module Doc =
 
     let pathFromRoot (doc: Doc) = RootedRelPath.relPathForced doc.id.Path
 
-    let title (doc: Doc) : option<Node<Heading>> = Index.title doc.index
-
-    let index (doc: Doc) : Index = doc.index
-
     let structure (doc: Doc) : Structure = doc.structure
 
     let cst (doc: Doc) : Cst = doc.structure.Cst
+
+    let title (doc: Doc) : option<Node<Heading>> =
+        cst doc
+        |> Cst.elements
+        |> Array.tryPick (function
+            | H heading when Heading.isTitle heading.data -> Some heading
+            | _ -> None)
 
     let name (doc: Doc) : string =
         match title doc with

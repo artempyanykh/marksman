@@ -143,92 +143,16 @@ markdown.glfm_heading_ids.enable = true
 
     Assert.Equal(Some expected, actual)
 
-[<Fact>]
-let testParse_broken_0 () =
-    let content =
-        """
-blah
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_1 () =
-    let content =
-        """
-[core]
-markdown.file_extensions = [1, 2]
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_2 () =
-    let content =
-        """
-[core]
-markdown.file_extensions = [["md"], "markdown"]
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_3 () =
-    let content =
-        """
-[core]
-markdown.file_extensions = [["md"], ["markdown"]]
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_4 () =
-    let content =
-        """
-[completion]
-candidates = "fifty"
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_5 () =
-    let content =
-        """
-[completion]
-candidates = -1
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_6 () =
-    let content =
-        """
-[core]
-markdown.glfm_heading_ids.enable = -1
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
-
-[<Fact>]
-let testParse_broken_tocInclude () =
-    let content =
-        """
-[code_action]
-toc.include = [1, -1]
-"""
-
-    let actual = Config.tryParse content
-    Assert.Equal(None, actual)
+[<Theory>]
+[<InlineData("blah")>]
+[<InlineData("[core]\nmarkdown.file_extensions = [1, 2]")>]
+[<InlineData("[core]\nmarkdown.file_extensions = [[\"md\"], \"markdown\"]")>]
+[<InlineData("[core]\nmarkdown.file_extensions = [[\"md\"], [\"markdown\"]]")>]
+[<InlineData("[completion]\ncandidates = \"fifty\"")>]
+[<InlineData("[completion]\ncandidates = -1")>]
+[<InlineData("[core]\nmarkdown.glfm_heading_ids.enable = -1")>]
+[<InlineData("[code_action]\ntoc.include = [1, -1]")>]
+let testParse_broken (content: string) = Assert.Equal(None, Config.tryParse content)
 
 [<Fact>]
 let testDefault () =

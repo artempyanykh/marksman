@@ -1,6 +1,8 @@
 module Marksman.Helpers
 
+open System
 open System.Runtime.InteropServices
+open Ionide.LanguageServerProtocol.Types
 open Marksman.Config
 open Snapper
 open Marksman.Misc
@@ -37,6 +39,40 @@ let checkInlineSnapshot (fmt: 'a -> string) (things: seq<'a>) (snapshot: seq<str
     let lines = Seq.map (fun x -> (fmt x).Lines()) things |> Seq.concat
 
     lines.ShouldMatchInlineSnapshot(snapshot)
+
+/// Splits text with a single `<|>` cursor marker into the text without the marker and the
+/// position the marker was at.
+let withCursor (markedText: string) : string * Position =
+    let marker = "<|>"
+    let offset = markedText.IndexOf(marker)
+
+    if offset < 0 || markedText.IndexOf(marker, offset + 1) >= 0 then
+        failwith $"Expected exactly one {marker} in: {markedText}"
+
+    let content = markedText.Remove(offset, marker.Length)
+    let lineStart = content.LastIndexOf('\n', max 0 (offset - 1)) + 1
+    let line = content.AsSpan(0, offset).Count('\n')
+    content, Position.Mk(line, offset - lineStart)
+
+/// The position of the `<|>` cursor marker inside `markedSnippet`, a piece of the document's text
+/// that occurs in it exactly once. For fixtures shared by several tests.
+let cursorIn (doc: Doc) (markedSnippet: string) : Position =
+    let snippet, cursorInSnippet = withCursor markedSnippet
+    let content = (Doc.text doc).content.ReplaceLineEndings("\n")
+    let offset = content.IndexOf(snippet)
+
+    if offset < 0 || content.IndexOf(snippet, offset + 1) >= 0 then
+        failwith $"Expected exactly one occurrence of the snippet in the document: {snippet}"
+
+    let _, snippetStart = withCursor (content.Insert(offset, "<|>"))
+
+    if cursorInSnippet.Line = 0u then
+        Position.Mk(
+            int snippetStart.Line,
+            int snippetStart.Character + int cursorInSnippet.Character
+        )
+    else
+        Position.Mk(int snippetStart.Line + int cursorInSnippet.Line, int cursorInSnippet.Character)
 
 let applyDocumentAction (doc: Doc) (action: DocumentAction) : string =
     let before, after = (Doc.text doc).Cutout(action.edit)

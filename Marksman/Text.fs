@@ -233,47 +233,6 @@ type Span = {
 
         $"start={this.start}; end={this.end_}; substr={substr}"
 
-type Cursor = {
-    span: Span
-    pos: int
-} with
-
-    override this.ToString() = $"{this.span.text.content[this.pos]} @ {this.pos} : {this.span}"
-
-module Cursor =
-    let char c = c.span.text.content[c.pos]
-
-    let pos c = c.span.text.lineMap.FindPosition(c.pos)
-
-    let isBeforeOrAt before after = before.pos <= after.pos
-
-    let forward c : option<Cursor> =
-        if c.pos < c.span.end_ - 1 then
-            Some { c with pos = c.pos + 1 }
-        else
-            None
-
-    let backward c : option<Cursor> =
-        if c.pos > c.span.start then Some { c with pos = c.pos - 1 } else None
-
-    let backwardChar c = backward c |> Option.map char
-
-
-    let toSpan c : Span = { c.span with start = c.pos }
-
-    let tryFindCharMatching
-        (move: Cursor -> option<Cursor>)
-        (pred: char -> bool)
-        (cursor: Cursor)
-        : option<Cursor> =
-        let rec loop curCursor =
-            if pred (char curCursor) then
-                Some curCursor
-            else
-                move curCursor |> Option.bind loop
-
-        loop cursor
-
 module Span =
     let range span : Range =
         let start = span.text.lineMap.FindPosition(span.start)
@@ -281,27 +240,6 @@ module Span =
         let stop = span.text.lineMap.FindPosition(span.end_)
 
         Range.Mk(start, stop)
-
-    let startCursor span : option<Cursor> =
-        if span.start < span.end_ then
-            Some { span = span; pos = span.start }
-        else
-            None
-
-    let endCursor span =
-        if span.start < span.end_ then
-            Some { span = span; pos = span.end_ - 1 }
-        else
-            None
-
-    let toCursorAt pos span =
-        match span.text.lineMap.TryFindOffset pos with
-        | None -> None
-        | Some offset ->
-            if span.start <= offset && offset < span.end_ then
-                Some { span = span; pos = offset }
-            else
-                None
 
 type Line = {
     text: Text
@@ -322,15 +260,4 @@ module Line =
 
         { text = line.text; start = start; end_ = end_ }
 
-    let toCursorAt (pos: Position) (line: Line) = toSpan line |> Span.toCursorAt pos
-
     let range = toSpan >> Span.range
-
-    let endCursor = toSpan >> Span.endCursor
-
-    let endsAt pos (line: Line) =
-        let span = toSpan line
-
-        match span.text.lineMap.TryFindOffset pos with
-        | Some off -> span.end_ = off
-        | None -> false

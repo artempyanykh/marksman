@@ -9,207 +9,208 @@ open Marksman.Compl
 open Marksman.Doc
 open Marksman.Folder
 open Marksman.Misc
+open Marksman.Text
 
-/// Checks what `PartialElement.inText` finds with the cursor at `<|>`; nothing is `[]`.
-let checkPartialElement (markedText: string) (expected: list<string>) =
+/// Checks the completion site of the element being typed at `<|>`, found by scanning the
+/// text and not from the syntax tree; nothing is `[]`.
+let checkUnfinished (markedText: string) (expected: list<string>) =
     let content, cursor = withCursor markedText
-    let element = PartialElement.inText (Text.mkText content) cursor
-    checkInlineSnapshot string (Option.toList element) expected
+
+    let site =
+        Line.ofPos (Text.mkText content) cursor
+        |> Option.bind (fun line ->
+            Site.ofUnfinishedLink line cursor
+            |> Option.orElseWith (fun () -> Site.ofTagOpening line cursor))
+
+    let fmt (site: Site) = $"%A{site.slot} {site.range.Display} {site.before}…{site.after}"
+
+    checkInlineSnapshot fmt (Option.toList site) expected
 
 
-module PartialElementWiki =
+module UnfinishedWiki =
     [<Fact>]
-    let empty () = checkPartialElement "<|>" []
-
-    [<Fact>]
-    let emptyEof () = checkPartialElement "[[<|>" [ "WL (0,0)-(1,0): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let emptyEol () = checkPartialElement "[[<|>\n" [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let emptyNonEol () = checkPartialElement "[[<|> " [ "WL (0,0)-(0,2): dest=∅; heading=∅" ]
-
-    [<Fact>]
-    let someEof () =
-        checkPartialElement "[[<|>t" [ "WL (0,0)-(1,0): dest=t @ (0,2)-(1,0); heading=∅" ]
+    let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let someEol () =
-        checkPartialElement "[[<|>to\n" [ "WL (0,0)-(0,4): dest=to @ (0,2)-(0,4); heading=∅" ]
+    let emptyEof () = checkUnfinished "[[<|>" [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
 
     [<Fact>]
-    let someWs () =
-        checkPartialElement "[[<|>t " [ "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅" ]
+    let emptyEol () = checkUnfinished "[[<|>\n" [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
 
     [<Fact>]
-    let someAndTextAfter () =
-        checkPartialElement "[[<|>t other" [ "WL (0,0)-(0,3): dest=t @ (0,2)-(0,3); heading=∅" ]
+    let emptyNonEol () = checkUnfinished "[[<|> " [ "WikiDoc \"\" (0,0)-(0,2) [[…]]" ]
+
+    [<Fact>]
+    let someEof () = checkUnfinished "[[<|>t" [ "WikiDoc \"t\" (0,0)-(0,3) [[…]]" ]
+
+    [<Fact>]
+    let someEol () = checkUnfinished "[[<|>to\n" [ "WikiDoc \"to\" (0,0)-(0,4) [[…]]" ]
+
+    [<Fact>]
+    let someWs () = checkUnfinished "[[<|>t " [ "WikiDoc \"t\" (0,0)-(0,3) [[…]]" ]
+
+    [<Fact>]
+    let someAndTextAfter () = checkUnfinished "[[<|>t other" [ "WikiDoc \"t\" (0,0)-(0,3) [[…]]" ]
 
     [<Fact>]
     let emptyHeading () =
-        checkPartialElement "[[#<|>" [ "WL (0,0)-(1,0): dest=∅; heading= @ (0,3)-(1,0)" ]
+        checkUnfinished "[[#<|>" [ "WikiHeading (None, \"\") (0,0)-(0,3) [[…]]" ]
 
     [<Fact>]
     let nonEmptyHeading () =
-        checkPartialElement "[[#<|>hea] " [ "WL (0,0)-(0,7): dest=∅; heading=hea @ (0,3)-(0,6)" ]
+        checkUnfinished "[[#<|>hea] " [ "WikiHeading (None, \"hea\") (0,0)-(0,7) [[…]]" ]
 
     [<Fact>]
     let cursorAfterClosedLink () =
-        checkPartialElement "[[foo]]<|>" []
-        checkPartialElement "[[foo]] bar<|>" []
+        checkUnfinished "[[foo]]<|>" []
+        checkUnfinished "[[foo]] bar<|>" []
 
-module PartialElementReference =
+module UnfinishedReference =
     [<Fact>]
-    let empty () = checkPartialElement "<|>" []
-
-    [<Fact>]
-    let emptyEof () = checkPartialElement "[<|>" [ "RL (0,0)-(1,0): label=∅" ]
+    let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let emptyEol () = checkPartialElement "[<|>\n" [ "RL (0,0)-(0,1): label=∅" ]
+    let emptyEof () = checkUnfinished "[<|>" [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
-    let emptyNonEol () = checkPartialElement "[<|> " [ "RL (0,0)-(0,1): label=∅" ]
+    let emptyEol () = checkUnfinished "[<|>\n" [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
-    let someEof () =
-        checkPartialElement "[<|>t" [ "RL (0,0)-(1,0): label=t @ (0,1)-(1,0)" ]
+    let emptyNonEol () = checkUnfinished "[<|> " [ "Reference \"\" (0,0)-(0,1) […]" ]
 
     [<Fact>]
-    let someEol () =
-        checkPartialElement "[<|>t\n" [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+    let someEof () = checkUnfinished "[<|>t" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let someWs () =
-        checkPartialElement "[<|>t " [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+    let someEol () = checkUnfinished "[<|>t\n" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let someAndTextAfter () =
-        checkPartialElement "[<|>t other" [ "RL (0,0)-(0,2): label=t @ (0,1)-(0,2)" ]
+    let someWs () = checkUnfinished "[<|>t " [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let emptyBrackets () = checkPartialElement "[<|>]" [ "RL (0,0)-(1,0): label=∅" ]
+    let someAndTextAfter () = checkUnfinished "[<|>t other" [ "Reference \"t\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let partialReference () = checkPartialElement "[l][<|>" [ "RL (0,3)-(1,0): label=∅" ]
-
-module PartialElementInline =
-    [<Fact>]
-    let empty () = checkPartialElement "<|>" []
+    let emptyBrackets () = checkUnfinished "[<|>]" [ "Reference \"\" (0,0)-(0,2) […]" ]
 
     [<Fact>]
-    let emptyEof () =
-        checkPartialElement "(<|>" [ "IL (0,0)-(1,0): text=∅; path=∅; anchor=∅" ]
+    let partialReference () = checkUnfinished "[l][<|>" [ "Reference \"\" (0,3)-(0,4) […]" ]
+
+module UnfinishedInline =
+    [<Fact>]
+    let empty () = checkUnfinished "<|>" []
 
     [<Fact>]
-    let emptyEol () =
-        checkPartialElement "(<|>\n" [ "IL (0,0)-(0,1): text=∅; path=∅; anchor=∅" ]
+    let emptyEof () = checkUnfinished "(<|>" []
 
     [<Fact>]
-    let emptyLinkEof () =
-        checkPartialElement "](<|>" [ "IL (0,1)-(1,0): text=∅; path=∅; anchor=∅" ]
+    let emptyEol () = checkUnfinished "(<|>\n" []
 
     [<Fact>]
-    let emptyLinkEol () =
-        checkPartialElement "](<|>\n" [ "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅" ]
+    let emptyLinkEof () = checkUnfinished "](<|>" []
 
     [<Fact>]
-    let emptyNonEol () =
-        checkPartialElement "](<|> " [ "IL (0,1)-(0,2): text=∅; path=∅; anchor=∅" ]
+    let emptyLinkEol () = checkUnfinished "](<|>\n" []
 
     [<Fact>]
-    let emptyNonEolFurther () = checkPartialElement "]( <|>" []
+    let emptyNonEol () = checkUnfinished "](<|> " []
 
     [<Fact>]
-    let someEol () =
-        checkPartialElement "](<|>t" [ "IL (0,1)-(1,0): text=∅; path=t @ (0,2)-(1,0); anchor=∅" ]
+    let emptyNonEolFurther () = checkUnfinished "]( <|>" []
 
     [<Fact>]
-    let someWs () =
-        checkPartialElement "](<|>t " [ "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅" ]
+    let someEol () = checkUnfinished "](<|>t" []
 
     [<Fact>]
-    let someAndTextAfter () =
-        checkPartialElement "](<|>t other" [
-            "IL (0,1)-(0,3): text=∅; path=t @ (0,2)-(0,3); anchor=∅"
-        ]
+    let someWs () = checkUnfinished "](<|>t " []
 
     [<Fact>]
-    let someAndTextBeforeAfter () =
-        checkPartialElement "before](<|>t other" [
-            "IL (0,7)-(0,9): text=∅; path=t @ (0,8)-(0,9); anchor=∅"
-        ]
+    let someAndTextAfter () = checkUnfinished "](<|>t other" []
 
     [<Fact>]
-    let emptyBrackets () =
-        checkPartialElement "](<|>)\n" [ "IL (0,1)-(0,3): text=∅; path=∅; anchor=∅" ]
+    let someAndTextBeforeAfter () = checkUnfinished "before](<|>t other" []
 
     [<Fact>]
-    let bracketsAndOpenParen () =
-        checkPartialElement "[](<|>" [ "IL (0,0)-(1,0): text= @ (0,1)-(0,1); path=∅; anchor=∅" ]
+    let emptyBrackets () = checkUnfinished "](<|>)\n" []
+
+    [<Fact>]
+    let bracketsAndOpenParen () = checkUnfinished "[](<|>" [ "InlinePath \"\" (0,0)-(0,3) [](…)" ]
 
     [<Fact>]
     let bracketsWithTextAndOpenParen () =
-        checkPartialElement "[b](<|>" [ "IL (0,0)-(1,0): text=b @ (0,1)-(0,2); path=∅; anchor=∅" ]
+        checkUnfinished "[b](<|>" [ "InlinePath \"\" (0,0)-(0,4) [b](…)" ]
 
     [<Fact>]
     let bracketsWithSpacedTextAndOpenParen () =
-        checkPartialElement "[a b](c<|>" [
-            "IL (0,0)-(1,0): text=a b @ (0,1)-(0,4); path=c @ (0,6)-(1,0); anchor=∅"
-        ]
+        checkUnfinished "[a b](c<|>" [ "InlinePath \"c\" (0,0)-(0,7) [a b](…)" ]
 
     [<Fact>]
     let anchor1 () =
-        let expected = [
-            "IL (0,1)-(0,4): text=∅; path=t @ (0,2)-(0,3); anchor= @ (0,4)-(0,4)"
-        ]
-
-        checkPartialElement "](<|>t# other" expected
-        checkPartialElement "](t<|># other" expected
-        checkPartialElement "](t#<|> other" expected
+        checkUnfinished "](<|>t# other" []
+        checkUnfinished "](t<|># other" []
+        checkUnfinished "](t#<|> other" [ "Tag \"\" (0,4)-(0,4) …" ]
 
     [<Fact>]
     let anchor2 () =
-        checkPartialElement "](#<|>a other" [
-            "IL (0,1)-(0,4): text=∅; path=∅; anchor=a @ (0,3)-(0,4)"
+        checkUnfinished "](#<|>a other" [ "Tag \"\" (0,3)-(0,3) …" ]
+
+        checkUnfinished "](#a <|>other" []
+
+    [<Fact>]
+    let anchor3 () = checkUnfinished "(#a <|>)" []
+
+    [<Fact>]
+    let anchor4 () = checkUnfinished "](#a<|>)" []
+
+    [<Fact>]
+    let anchor5 () = checkUnfinished "](doc.md#<|>" [ "Tag \"\" (0,9)-(0,9) …" ]
+
+    [<Fact>]
+    let anchor6 () = checkUnfinished "(#<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
+
+    [<Fact>]
+    let withText_path () = checkUnfinished "[a](t<|>" [ "InlinePath \"t\" (0,0)-(0,5) [a](…)" ]
+
+    [<Fact>]
+    let withText_pathBeforeWhitespace () =
+        checkUnfinished "[a](t<|> b" [ "InlinePath \"t\" (0,0)-(0,5) [a](…)" ]
+
+    [<Fact>]
+    let withText_pathBeforeClosingParen () =
+        checkUnfinished "x [a](t<|>) [b" [ "InlinePath \"t\" (0,2)-(0,8) [a](…)" ]
+
+    [<Fact>]
+    let withText_anchor () =
+        checkUnfinished "[a](#h<|>" [ "InlineAnchor (None, \"h\") (0,0)-(0,6) [a](#…)" ]
+
+    [<Fact>]
+    let withText_pathAndAnchor () =
+        checkUnfinished "[a](p.md#h<|>" [
+            "InlineAnchor (Some \"p.md\", \"h\") (0,0)-(0,10) [a](…)"
         ]
 
-        checkPartialElement "](#a <|>other" []
+    [<Fact>]
+    let withText_whitespaceBeforeCursor () = checkUnfinished "[a](p q<|>" []
+
+module UnfinishedTag =
+    [<Fact>]
+    let opening1 () = checkUnfinished "#<|>" [ "Tag \"\" (0,1)-(0,1) …" ]
 
     [<Fact>]
-    let anchor3 () = checkPartialElement "(#a <|>)" []
+    let opening2 () = checkUnfinished "#<|> " [ "Tag \"\" (0,1)-(0,1) …" ]
 
     [<Fact>]
-    let anchor4 () =
-        checkPartialElement "](#a<|>)" [ "IL (0,1)-(1,0): text=∅; path=∅; anchor=a @ (0,3)-(0,4)" ]
-
-    [<Fact>]
-    let anchor5 () =
-        checkPartialElement "](doc.md#<|>" [
-            "IL (0,1)-(1,0): text=∅; path=doc.md @ (0,2)-(0,8); anchor= @ (0,9)-(1,0)"
-        ]
-
-    [<Fact>]
-    let anchor6 () =
-        checkPartialElement "(#<|> " [ "IL (0,0)-(0,2): text=∅; path=∅; anchor= @ (0,2)-(0,2)" ]
-
-module PartialElementTag =
-    [<Fact>]
-    let opening1 () = checkPartialElement "#<|>" [ "TO: cursorPos=(0,1)" ]
-
-    [<Fact>]
-    let opening2 () = checkPartialElement "#<|> " [ "TO: cursorPos=(0,1)" ]
-
-    [<Fact>]
-    let opening3 () = checkPartialElement "##<|> " [ "TO: cursorPos=(0,2)" ]
+    let opening3 () = checkUnfinished "##<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
 
     [<Fact>]
     let opening4 () =
         // This one is arguably where we may want to NOT suggest any completion.
         // IOW we may require that a hash sign is preceded with a punctuation or
         // a whitespace char.
-        checkPartialElement "hello#<|> " [ "TO: cursorPos=(0,6)" ]
+        checkUnfinished "hello#<|> " [ "Tag \"\" (0,6)-(0,6) …" ]
+
+    [<Fact>]
+    let noOpeningAtLineStartBeforeTrailingHash () = checkUnfinished "<|>ab #" []
 
 
 module Candidates =
@@ -282,7 +283,7 @@ module Candidates =
         let doc =
             FakeDoc.Mk(path = "doc.md", contentLines = [| "# Doc"; "## !!!"; "## Sub"; "[[#" |])
 
-        checkCandidates (FakeFolder.Mk([ doc ])) doc "[[#<|>" [ "(3,0)-(4,0): [[#Sub]] / [[#Sub]]" ]
+        checkCandidates (FakeFolder.Mk([ doc ])) doc "[[#<|>" [ "(3,0)-(3,3): [[#Sub]] / [[#Sub]]" ]
 
     [<Fact>]
     let noDupsOnAchor_crossFile () =
@@ -353,8 +354,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[](<|>)" [
-            "(1,3)-(1,3): /doc2.md / <no-filter>"
-            "(1,3)-(1,3): /doc3.md / <no-filter>"
+            "(1,3)-(1,3): /doc2.md / /doc2.md"
+            "(1,3)-(1,3): /doc3.md / /doc3.md"
         ]
 
     [<Fact>]
@@ -367,8 +368,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[[<|>" [
-            "(1,0)-(2,0): [[doc-2]] / [[Doc 2]]"
-            "(1,0)-(2,0): [[doc-3]] / [[Doc 3]]"
+            "(1,0)-(1,2): [[doc-2]] / [[Doc 2]]"
+            "(1,0)-(1,2): [[doc-3]] / [[Doc 3]]"
         ]
 
     [<Fact>]
@@ -400,8 +401,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[[d#<|>" [
-            "(1,0)-(2,0): [[doc-2#H2]] / [[d#H2]]"
-            "(1,0)-(2,0): [[doc-3#H3]] / [[d#H3]]"
+            "(1,0)-(1,4): [[doc-2#H2]] / [[d#H2]]"
+            "(1,0)-(1,4): [[doc-3#H3]] / [[d#H3]]"
         ]
 
 
@@ -421,8 +422,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ], config = config)
 
         checkCandidates folder doc1 "[[d#<|>" [
-            "(1,0)-(2,0): [[sub2/doc2#H2]] / [[d#H2]]"
-            "(1,0)-(2,0): [[sub3/this is doc 3#H3]] / [[d#H3]]"
+            "(1,0)-(1,4): [[sub2/doc2#H2]] / [[d#H2]]"
+            "(1,0)-(1,4): [[sub3/this is doc 3#H3]] / [[d#H3]]"
         ]
 
 
@@ -442,8 +443,8 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ], config = config)
 
         checkCandidates folder doc1 "[[d#<|>" [
-            "(1,0)-(2,0): [[doc2#H2]] / [[d#H2]]"
-            "(1,0)-(2,0): [[this is doc 3#H3]] / [[d#H3]]"
+            "(1,0)-(1,4): [[doc2#H2]] / [[d#H2]]"
+            "(1,0)-(1,4): [[this is doc 3#H3]] / [[d#H3]]"
         ]
 
     [<Fact>]
@@ -457,7 +458,7 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2 ])
 
         checkCandidates folder doc1 "[[sun<|>" [
-            "(1,0)-(2,0): [[sun-18-dec-2022]] / [[Sun 18 Dec 2022]]"
+            "(1,0)-(1,5): [[sun-18-dec-2022]] / [[Sun 18 Dec 2022]]"
         ]
 
     [<Fact>]
@@ -500,9 +501,98 @@ module Candidates =
         let folder = FakeFolder.Mk([ doc1; doc2; doc3 ])
 
         checkCandidates folder doc1 "[](<|>" [
-            "(1,0)-(2,0): [](/doc2.md) / [](/doc2.md)"
-            "(1,0)-(2,0): [](/doc3.md) / [](/doc3.md)"
+            "(1,0)-(1,3): [](/doc2.md) / [](/doc2.md)"
+            "(1,0)-(1,3): [](/doc3.md) / [](/doc3.md)"
         ]
+
+    [<Fact>]
+    let noInlineCompletionWithoutLinkText () =
+        let doc1 =
+            FakeDoc.Mk(path = "doc1.md", contentLines = [| "# Doc 1"; "see (/doc" |])
+
+        let doc2 = FakeDoc.Mk(path = "doc2.md", contentLines = [| "# Doc 2" |])
+        checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "see (/doc<|>" []
+
+    [<Fact>]
+    let inlinePathIsFilteredByItsEncodedForm () =
+        let doc1 =
+            FakeDoc.Mk(path = "doc1.md", contentLines = [| "# Doc 1"; "[text](/my%20)" |])
+
+        let doc2 =
+            FakeDoc.Mk(path = "my notes.md", contentLines = [| "# Notes" |])
+
+        checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "[text](/my%20<|>)" [
+            "(1,7)-(1,13): /my%20notes.md / /my%20notes.md"
+        ]
+
+    module InsideFinishedLinks =
+        let doc1 =
+            FakeDoc.Mk(
+                path = "doc1.md",
+                contentLines = [|
+                    "# Doc 1"
+                    "[[do#H2]]"
+                    "[text][l]"
+                    "[text](/doc2.md)"
+                    "[text](#h)"
+                    "[text](/doc2.md#h)"
+                    "[part](/doc2.md#h"
+                    "[[doc#H"
+                    "## Here"
+                    ""
+                    "[l1]: url"
+                |]
+            )
+
+        let doc2 =
+            FakeDoc.Mk(path = "doc2.md", contentLines = [| "# Doc 2"; "## H2.1"; "## Hello" |])
+
+        let folder = FakeFolder.Mk([ doc1; doc2 ])
+
+        [<Fact>]
+        let wikiDocBeforeHeading () =
+            checkCandidates folder doc1 "[[do<|>#H2]]" [ "(1,2)-(1,4): doc-2 / Doc 2" ]
+
+        [<Fact>]
+        let unfinishedWikiDocBeforeHeading () =
+            checkCandidates folder doc1 "[[doc<|>#H" [
+                "(7,0)-(7,7): [[doc-2#H2.1]] / [[doc#H2.1]]"
+                "(7,0)-(7,7): [[doc-2#Hello]] / [[doc#Hello]]"
+            ]
+
+        [<Fact>]
+        let fullReferenceLabel () =
+            checkCandidates folder doc1 "[text][l<|>]" [ "(2,7)-(2,8): l1 / l1" ]
+
+        [<Fact>]
+        let inlinePath () =
+            checkCandidates folder doc1 "[text](/doc<|>2.md)" [
+                "(3,7)-(3,15): /doc2.md / /doc2.md"
+            ]
+
+        [<Fact>]
+        let inlineAnchorInSameDoc () =
+            checkCandidates folder doc1 "[text](#h<|>)" [ "(4,8)-(4,9): here / here" ]
+
+        [<Fact>]
+        let inlinePathBeforeAnchor () =
+            checkCandidates folder doc1 "[text](/doc<|>2.md#h)" [
+                "(5,7)-(5,15): /doc2.md / /doc2.md"
+            ]
+
+        [<Fact>]
+        let inlineAnchorInOtherDoc () =
+            checkCandidates folder doc1 "md#h<|>)" [
+                "(5,7)-(5,17): /doc2.md#h21 / /doc2.md#H2.1"
+                "(5,7)-(5,17): /doc2.md#hello / /doc2.md#Hello"
+            ]
+
+        [<Fact>]
+        let unfinishedInlineAnchorInOtherDoc () =
+            checkCandidates folder doc1 "[part](/doc2.md#h<|>" [
+                "(6,0)-(6,17): [part](/doc2.md#h21) / [part](/doc2.md#H2.1)"
+                "(6,0)-(6,17): [part](/doc2.md#hello) / [part](/doc2.md#Hello)"
+            ]
 
     module WikiWithSpaces_TitleSlug =
         let doc1 = FakeDoc.Mk(path = "doc1.md", contentLines = [| "# A A B B" |])
@@ -621,6 +711,8 @@ module Candidates =
                     "We have #tag and #anotherTag"
                     "And an opening # "
                     "And partial #ta "
+                    "In parentheses (#ta"
+                    "Opening in parentheses (#"
                 |]
             )
 
@@ -645,4 +737,22 @@ module Candidates =
                 "(2,13)-(2,15): anotherTag / <no-filter>"
                 "(2,13)-(2,15): tag / <no-filter>"
                 "(2,13)-(2,15): otherDocTag / <no-filter>"
+            ]
+
+        [<Fact>]
+        let tagInParentheses () =
+            checkCandidates folder doc1 "(#ta<|>" [
+                "(3,17)-(3,19): anotherTag / <no-filter>"
+                "(3,17)-(3,19): tag / <no-filter>"
+                "(3,17)-(3,19): otherDocTag / <no-filter>"
+            ]
+
+        [<Fact>]
+        let tagOpeningInParentheses () =
+            checkCandidates folder doc1 "Opening in parentheses (#<|>" [
+                "(4,25)-(4,25): anotherTag / <no-filter>"
+                "(4,25)-(4,25): ta / <no-filter>"
+                "(4,25)-(4,25): tag / <no-filter>"
+                "(4,25)-(4,25): otherDocTag / <no-filter>"
+                "(4,25)-(4,25): somethingElse / <no-filter>"
             ]

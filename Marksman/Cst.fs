@@ -26,11 +26,7 @@ module Node =
     let inner node = node.data
     let fmtText (node: TextNode) : string = $"{node.text} @ {node.range.Display}"
     let fmtUrl (node: UrlEncodedNode) : string = $"{node.text} @ {node.range.Display}"
-    let fmtWiki (node: WikiEncodedNode) : string = $"{node.text} @ {node.range.Display}"
 
-    let fmtOptText (node: option<TextNode>) : string = fmtOption fmtText node
-    let fmtOptUrl (node: option<UrlEncodedNode>) : string = fmtOption fmtUrl node
-    let fmtOptWiki (node: option<WikiEncodedNode>) : string = fmtOption fmtWiki node
 
 type WikiLink = { doc: option<WikiEncodedNode>; heading: option<WikiEncodedNode> }
 
@@ -61,24 +57,6 @@ module WikiLink =
         |> Option.iter (fun h -> $"head={h.text}; {h.range.Display}" |> lines.Add)
 
         String.Join(Environment.NewLine, lines)
-
-    let render
-        (doc: option<WikiEncoded>)
-        (heading: option<WikiEncoded>)
-        (includeBraces: bool)
-        : string =
-        let docText = doc |> Option.map WikiEncoded.raw |> Option.defaultValue ""
-
-        let renderHeading h = "#" + (WikiEncoded.raw h)
-
-        let headingText =
-            heading
-            |> Option.map renderHeading
-
-            |> Option.defaultValue ""
-
-        let linkText = $"{docText}{headingText}"
-        if includeBraces then $"[[{linkText}]]" else linkText
 
     let contentRange ({ doc = doc; heading = heading }: WikiLink) =
         match Option.map Node.range doc, Option.map Node.range heading with
@@ -177,17 +155,6 @@ module MdLink =
         | MdLink.RC label
         | MdLink.RS label -> Some label
         | MdLink.IL _ -> None
-
-    let renderInline text path anchor =
-        let text = text |> Option.defaultValue String.Empty
-        let path = path |> Option.defaultValue String.Empty
-
-        let anchor =
-            anchor
-            |> Option.map (fun x -> "#" + x)
-            |> Option.defaultValue String.Empty
-
-        $"[{text}]({path}{anchor})"
 
 type MdLinkDef = { label: TextNode; url: UrlEncodedNode; title: option<TextNode> }
 

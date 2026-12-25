@@ -167,11 +167,6 @@ let isPotentiallyInternalRef (configuredExts: seq<string>) (name: string) : bool
     else
         isPotentiallyMarkdownFile configuredExts name
 
-let fmtOption fmt value =
-    match value with
-    | Some value -> $"{fmt value}"
-    | None -> "∅"
-
 type Slug =
     | Slug of string
 

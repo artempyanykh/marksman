@@ -43,8 +43,10 @@ let systemPathToUriString (filePath: string) : string =
         "file:///" + uri.ToString().TrimStart('/')
 
 let uriToSystemPath (uri: DocumentUri) : string =
-    let unescaped = Uri.UnescapeDataString(uri)
-    let uri = Uri(unescaped)
+    // Editors percent-encode the colon after a Windows drive letter, and Uri doesn't recognise
+    // a drive spelled that way. Everything else is left for Uri to decode: unescaping the whole
+    // string first would turn an encoded `#` or `?` into the start of a fragment or a query.
+    let uri = Uri(uri.Replace("%3A", ":", StringComparison.OrdinalIgnoreCase))
     let localPath = uri.LocalPath
 
     let isWin =
@@ -305,7 +307,13 @@ module RootPath =
         | Abs enclosed ->
             let (AbsPath enclosing) = AbsPath.resolve enclosing
             let (AbsPath enclosed) = AbsPath.resolve enclosed
+            let isSeparator c = c = '/' || c = '\\'
+
+            // A shared prefix isn't enough: `/w/notes` doesn't contain `/w/notes-archive/a.md`.
             enclosed.StartsWith(enclosing)
+            && (enclosed.Length = enclosing.Length
+                || isSeparator enclosing[enclosing.Length - 1]
+                || isSeparator enclosed[enclosing.Length])
 
     let filename (RootPath p) = AbsPath.filename p
     let filenameStem (RootPath p) = AbsPath.filenameStem p

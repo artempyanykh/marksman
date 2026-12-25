@@ -54,6 +54,11 @@ module PartialElementWiki =
     let nonEmptyHeading () =
         checkPartialElement "[[#<|>hea] " [ "WL (0,0)-(0,7): dest=∅; heading=hea @ (0,3)-(0,6)" ]
 
+    [<Fact>]
+    let cursorAfterClosedLink () =
+        checkPartialElement "[[foo]]<|>" []
+        checkPartialElement "[[foo]] bar<|>" []
+
 module PartialElementReference =
     [<Fact>]
     let empty () = checkPartialElement "<|>" []
@@ -263,6 +268,14 @@ module Candidates =
     [<Fact>]
     let noExtraHash_wikiHeading_intraFile_issue174 () =
         checkCandidates globalFolder globalDoc1 "[[#<|>]]" [ "(7,2)-(7,3): #H2 / #H2" ]
+
+    [<Fact>]
+    let noCompletionAfterClosedWikiLink () =
+        let doc1 =
+            FakeDoc.Mk(path = "doc1.md", contentLines = [| "[[foo]] and" |])
+
+        let doc2 = FakeDoc.Mk(path = "foo.md", contentLines = [| "# Foo" |])
+        checkCandidates (FakeFolder.Mk([ doc1; doc2 ])) doc1 "[[foo]]<|> and" []
 
     [<Fact>]
     let noDupsOnAchor_crossFile () =

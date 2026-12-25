@@ -60,6 +60,21 @@ module LocalPathTests =
         let np = LocalPath.normalize p
         Assert.Equal("C:\\notes\\notes.txt", LocalPath.toSystem np)
 
+module RootPathTests =
+    let private root =
+        (Helpers.dummyRootPath [ "w"; "notes" ] |> Helpers.mkFolderId).data
+
+    let private abs comps = Abs(AbsPath.ofSystem (Helpers.dummyRootPath comps))
+
+    [<Fact>]
+    let contains_itselfAndDescendants () =
+        Assert.True(RootPath.contains root (abs [ "w"; "notes" ]))
+        Assert.True(RootPath.contains root (abs [ "w"; "notes"; "sub"; "doc.md" ]))
+
+    [<Fact>]
+    let contains_notASiblingSharingThePrefix () =
+        Assert.False(RootPath.contains root (abs [ "w"; "notes-archive"; "doc.md" ]))
+
 module PathUriTests =
     [<Fact>]
     let testWinPathFromUri () =
@@ -67,6 +82,13 @@ module PathUriTests =
         let puri = LocalPath.ofUri uri |> LocalPath.toSystem
 
         Assert.Equal("e:\\notes", puri)
+
+    [<Fact>]
+    let testPathFromUri_reservedCharacters () =
+        let uri = "file:///e%3A/notes/a%23b%3Fc%2520d.md"
+        let puri = LocalPath.ofUri uri |> LocalPath.toSystem
+
+        Assert.Equal("e:\\notes\\a#b?c%20d.md", puri)
 
     [<Fact>]
     let testWinPathFromPath () =

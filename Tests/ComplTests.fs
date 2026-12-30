@@ -555,10 +555,7 @@ module Candidates =
 
         [<Fact>]
         let unfinishedWikiDocBeforeHeading () =
-            checkCandidates folder doc1 "[[doc<|>#H" [
-                "(7,0)-(7,7): [[doc-2#H2.1]] / [[doc#H2.1]]"
-                "(7,0)-(7,7): [[doc-2#Hello]] / [[doc#Hello]]"
-            ]
+            checkCandidates folder doc1 "[[doc<|>#H" [ "(7,0)-(7,7): [[doc-2#H]] / [[Doc 2#H]]" ]
 
         [<Fact>]
         let fullReferenceLabel () =

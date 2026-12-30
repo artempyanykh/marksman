@@ -13,21 +13,6 @@ open Marksman.Folder
 open Marksman.Structure
 open Marksman.Syms
 
-type InternNameNode = Cst.Node<InternName>
-
-module InternNameNode =
-    let ofWikiUnchecked (src: DocId) (node: Cst.WikiEncodedNode) : InternNameNode =
-        let name = InternName.mkUnchecked src (WikiEncoded.decode node.data)
-        { text = node.text; range = node.range; data = name }
-
-    let ofUrlChecked
-        (configuredExts: seq<string>)
-        (src: DocId)
-        ({ text = text; range = range; data = data }: Cst.UrlEncodedNode)
-        : option<InternNameNode> =
-        InternName.mkChecked configuredExts src (UrlEncoded.decode data)
-        |> Option.map (fun name -> { text = text; range = range; data = name })
-
 [<RequireQualifiedAccess>]
 type FileLinkKind =
     | FilePath

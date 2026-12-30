@@ -383,7 +383,8 @@ module Line =
 
     let startChar = toSpan >> Span.startChar
 
-    let range = toSpan >> Span.range
+    /// The range of the line's content, without the line break.
+    let range (line: Line) : Range = line.text.LineContentRange(line.line)
 
     let startCursor = toSpan >> Span.startCursor
 

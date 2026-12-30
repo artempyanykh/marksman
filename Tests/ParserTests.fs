@@ -14,11 +14,13 @@ open Marksman.Helpers
 
 let checkSnapshot (document: array<Element>) (expected: list<string>) =
     let lines =
-        Array.map (fun x -> (Element.fmt x).Lines()) document |> Array.concat
+        Array.map (fun (x: Element) -> x.CompactFormat().Lines()) document
+        |> Array.concat
 
     lines.ShouldMatchInlineSnapshot(expected)
 
-let checkInlineSnapshot = checkInlineSnapshot Element.fmt
+let checkInlineSnapshot =
+    checkInlineSnapshot (fun (el: Element) -> el.CompactFormat())
 
 let scrapeString content =
     parse Config.ParserSettings.Default (Text.mkText content)

@@ -49,8 +49,8 @@ module Folder =
     val tryFindDocByUrl: string -> Folder -> option<Doc>
     val findDocById: DocId -> Folder -> Doc
     val filterDocsBySlug: Slug -> Folder -> seq<Doc>
-    /// Return all path candidates, including documents with the same canonical path.
-    val filterDocsByInternPath: InternPath -> Folder -> seq<Doc>
+    /// The documents a reference by this name may mean: those with the title and those
+    /// at the path, including documents that share a canonical path.
     val filterDocsByName: InternName -> Folder -> seq<Doc>
 
     val oracle: Folder -> Conn.Oracle

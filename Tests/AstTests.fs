@@ -52,7 +52,7 @@ let testAstLookup () =
     let csub1 =
         (Structure.findConcreteForAbstract sub1 struct1) |> Array.ofSeq
 
-    Helpers.checkInlineSnapshot Cst.Element.fmt csub1 [
+    Helpers.checkInlineSnapshot (fun (el: Cst.Element) -> el.CompactFormat()) csub1 [
         "H2: range=(4,0)-(4,8); scope=(4,0)-(8,0)"
         "  text=`## Sub 1`"
         "  title=`Sub 1` @ (4,3)-(4,8)"

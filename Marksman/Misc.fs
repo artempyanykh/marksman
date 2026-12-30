@@ -210,14 +210,6 @@ module Slug =
 
     let equalStrings (s1: string) (s2: string) = ofString s1 = ofString s2
 
-let indentFmt (fmtA: 'A -> string) (a: 'A) =
-    let reprA = fmtA a
-
-    let indentedLines = reprA.Lines() |> Array.map (fun x -> "  " + x)
-
-    String.Join(Environment.NewLine, indentedLines)
-
-
 // LSP positions are unsigned, while offsets into strings and arrays are ints. `Mk` takes ints so
 // that code deriving positions from offsets doesn't have to convert at every call site.
 type Position with
@@ -237,7 +229,7 @@ type Position with
 
     // TODO: use text for precise loc
     member this.PrevChar(n: int) : Position =
-        if int this.Character <= n then
+        if int this.Character < n then
             failwith $"Start of line doesn't have a previous char: {this.Display}"
         else
             Position.Mk(int this.Line, int this.Character - n)

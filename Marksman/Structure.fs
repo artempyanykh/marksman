@@ -29,7 +29,7 @@ module Structure =
     let findMatchingAbstract (cel: Cst.Element) structure : Ast.Element =
         tryFindMatchingAbstract cel structure
         |> Option.defaultWith (fun () ->
-            failwith $"No matching abstract element for: {Cst.Element.fmt cel}")
+            failwith $"No matching abstract element for: {cel.CompactFormat()}")
 
     // DON'T USE. ONLY FOR TESTING
     let tryFindConcreteForAbstract (ael: Ast.Element) structure : option<Set<Cst.Element>> =

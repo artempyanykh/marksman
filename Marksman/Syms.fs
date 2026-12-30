@@ -132,7 +132,7 @@ type Sym =
     member this.AsString = this.ToString()
 
 [<RequireQualifiedAccess>]
-[<StructuredFormatDisplay("{CompactFormat}")>]
+[<StructuredFormatDisplay("{AsString}")>]
 type Scope =
     | Doc of DocId
     | Global
@@ -142,7 +142,7 @@ type Scope =
         | Doc docId -> $"{docId}"
         | Global -> "Global"
 
-    member this.CompactFormat = this.ToString()
+    member this.AsString = this.ToString()
 
 module Scope =
     let asDoc =

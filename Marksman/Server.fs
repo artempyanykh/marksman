@@ -497,6 +497,14 @@ type MarksmanServer(client: MarksmanClient) =
         let sm = requireStateManager ()
         sm.AccessExclusively f
 
+    /// Answers a request about a document from the current state. There is no answer
+    /// when the document is not part of the workspace.
+    let withDoc (uri: DocumentUri) (f: State -> Folder -> Doc -> option<'R>) =
+        withState (fun state ->
+            State.tryFindFolderAndDoc (UriWith.mkAbs uri) state
+            |> Option.bind (fun (folder, doc) -> f state folder doc)
+            |> LspResult.success)
+
     let logger = LogProvider.getLoggerByName "MarksmanServer"
 
     let tryLoadUserConfig () : option<Config> =
@@ -768,170 +776,102 @@ type MarksmanServer(client: MarksmanClient) =
             LspResult.success (Some <| U2.C1 symbols)
 
     override this.TextDocumentDocumentSymbol(par: DocumentSymbolParams) =
-        withState
-        <| fun state ->
-            let docUri = par.TextDocument.Uri |> UriWith.mkAbs
-
-            let client = (State.client state)
-
-            let getSymbols =
-                Symbols.docSymbols client.SupportsHierarchy client.IsEmacs
-
-            let response = State.tryFindDoc docUri state |> Option.map getSymbols
-            LspResult.success response
+        withDoc par.TextDocument.Uri (fun state _ doc ->
+            let client = State.client state
+            Some(Symbols.docSymbols client.SupportsHierarchy client.IsEmacs doc))
 
     override this.TextDocumentCompletion(par: CompletionParams) =
-        withState
-        <| fun state ->
+        withDoc par.TextDocument.Uri (fun _ folder doc ->
             logger.trace (Log.setMessage "Completion request start")
 
-            let pos = par.Position
-            let docUri = par.TextDocument.Uri |> UriWith.mkAbs
+            let maxCompletions = (Folder.configOrDefault folder).ComplCandidates()
 
-            let candidates =
-                monad' {
-                    let! folder, doc = State.tryFindFolderAndDoc docUri state
+            match
+                Compl.findCandidatesInDoc folder doc par.Position
+                |> Seq.truncate maxCompletions
+                |> Array.ofSeq
+            with
+            | [||] -> None
+            | candidates ->
+                let isIncomplete = Array.length candidates >= maxCompletions
 
-                    let maxCompletions = (Folder.configOrDefault folder).ComplCandidates()
-
-                    match
-                        Compl.findCandidatesInDoc folder doc pos
-                        |> Seq.truncate maxCompletions
-                        |> Array.ofSeq
-                    with
-                    | [||] -> return! None
-                    | candidates ->
-                        let isIncomplete = Array.length candidates >= maxCompletions
-
-                        U2.C2 {
-                            IsIncomplete = isIncomplete
-                            Items = candidates
-                            ItemDefaults = None
-                        }
-                }
-
-            LspResult.success candidates
+                Some(
+                    U2.C2 {
+                        IsIncomplete = isIncomplete
+                        Items = candidates
+                        ItemDefaults = None
+                    }
+                ))
 
     override this.TextDocumentDefinition(par: DefinitionParams) =
-        withState
-        <| fun state ->
-            let docUri = par.TextDocument.Uri |> UriWith.mkAbs
+        withDoc par.TextDocument.Uri (fun _ folder srcDoc ->
+            monad' {
+                let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
+                let refs = Dest.tryResolveElement folder srcDoc atPos
 
-            let goto =
-                monad' {
-                    let! folder, srcDoc = State.tryFindFolderAndDoc docUri state
+                let locs =
+                    refs
+                    |> Seq.map (fun ref -> {
+                        Uri = ref |> Dest.doc |> Doc.uri
+                        Range = (Dest.range ref)
+                    })
+                    |> Array.ofSeq
 
-                    let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
-                    let refs = Dest.tryResolveElement folder srcDoc atPos
-
-                    let locs =
-                        refs
-                        |> Seq.map (fun ref -> {
-                            Uri = ref |> Dest.doc |> Doc.uri
-                            Range = (Dest.range ref)
-                        })
-                        |> Array.ofSeq
-
-                    if locs.Length = 0 then return! None
-                    else if locs.Length = 1 then U2.C1(U2.C1 locs[0])
-                    else U2.C1(U2.C2 locs)
-                }
-
-            LspResult.success goto
+                if locs.Length = 0 then return! None
+                else if locs.Length = 1 then U2.C1(U2.C1 locs[0])
+                else U2.C1(U2.C2 locs)
+            })
 
     override this.TextDocumentHover(par: HoverParams) =
-        withState
-        <| fun state ->
-            let docUri = par.TextDocument.Uri |> UriWith.mkAbs
+        withDoc par.TextDocument.Uri (fun _ folder srcDoc ->
+            monad {
+                let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
+                // NOTE: Due to ambiguity there may be several sources for hover. Since hover
+                // request requires a single result we return the first. When links are not
+                // ambiguous this is OK, otherwise the author is to blame for ambiguity anyway.
+                let! ref = Dest.tryResolveElement folder srcDoc atPos |> Seq.tryHead
 
-            let hover =
-                monad {
-                    let! folder, srcDoc = State.tryFindFolderAndDoc docUri state
+                let destScope = Dest.scope ref
 
-                    let! atPos = Doc.cst srcDoc |> Cst.linkAtPos par.Position
-                    // NOTE: Due to ambiguity there may be several sources for hover. Since hover
-                    // request requires a single result we return the first. When links are not
-                    // ambiguous this is OK, otherwise the author is to blame for ambiguity anyway.
-                    let! ref = Dest.tryResolveElement folder srcDoc atPos |> Seq.tryHead
-
-                    let destScope = Dest.scope ref
-
-                    let content = {
-                        Kind = MarkupKind.Markdown
-                        Value = (Dest.doc >> Doc.text <| ref).Substring destScope
-                    }
-
-                    let hover = { Contents = U3.C1 content; Range = None }
-
-                    hover
+                let content = {
+                    Kind = MarkupKind.Markdown
+                    Value = (Dest.doc >> Doc.text <| ref).Substring destScope
                 }
 
-            LspResult.success hover
-
-
+                { Contents = U3.C1 content; Range = None }
+            })
 
     override this.TextDocumentReferences(par: ReferenceParams) =
-        withState
-        <| fun state ->
-            let docUri = par.TextDocument.Uri |> UriWith.mkAbs
+        withDoc par.TextDocument.Uri (fun _ folder curDoc ->
+            match Cst.elementAtPos par.Position (Doc.cst curDoc) with
+            | None ->
+                logger.warn (
+                    Log.setMessage "Could not find an element for 'TextDocumentReferences'"
+                    >> Log.addContext "doc" curDoc.Id
+                    >> Log.addContext "pos" par.Position.Display
+                )
 
-            match State.tryFindFolderAndDoc docUri state with
-            | Some(folder, curDoc) ->
-                let locs =
-                    match Cst.elementAtPos par.Position (Doc.cst curDoc) with
-                    | None ->
-                        logger.warn (
-                            Log.setMessage "Could not find an element for 'TextDocumentReferences'"
-                            >> Log.addContext "doc" curDoc.Id
-                            >> Log.addContext "pos" par.Position.Display
-                        )
+                None
+            | Some atPos ->
+                let referencingEls =
+                    Dest.findElementRefs par.Context.IncludeDeclaration folder curDoc atPos
 
-                        None
-                    | Some atPos ->
-                        let referencingEls =
-                            Dest.findElementRefs par.Context.IncludeDeclaration folder curDoc atPos
+                let toLoc (doc, el) = { Uri = Doc.uri doc; Range = Element.range el }
 
-                        let toLoc (doc, el) = { Uri = Doc.uri doc; Range = Element.range el }
-
-                        referencingEls |> Seq.map toLoc |> Array.ofSeq |> Some
-
-                LspResult.success locs
-            | None -> LspResult.success None
+                referencingEls |> Seq.map toLoc |> Array.ofSeq |> Some)
 
     override this.TextDocumentSemanticTokensFull(par: SemanticTokensParams) =
-        withState
-        <| fun state ->
-            let docPath = par.TextDocument.Uri |> UriWith.mkAbs
-
-            let tokens =
-                monad' {
-                    let! _, doc = State.tryFindFolderAndDoc docPath state
-                    let data = Semato.Token.ofCstEncoded (Doc.cst doc)
-                    { ResultId = None; Data = data }
-                }
-
-            LspResult.success tokens
+        withDoc par.TextDocument.Uri (fun _ _ doc ->
+            let data = Semato.Token.ofCstEncoded (Doc.cst doc)
+            Some { ResultId = None; Data = data })
 
     override this.TextDocumentSemanticTokensRange(par: SemanticTokensRangeParams) =
-        withState
-        <| fun state ->
-            let docPath = par.TextDocument.Uri |> UriWith.mkAbs
-            let range = par.Range
-
-            let tokens =
-                monad' {
-                    let! _, doc = State.tryFindFolderAndDoc docPath state
-                    let data = Semato.Token.ofCstEncodedInRange (Doc.cst doc) range
-                    { ResultId = None; Data = data }
-                }
-
-            LspResult.success tokens
+        withDoc par.TextDocument.Uri (fun _ _ doc ->
+            let data = Semato.Token.ofCstEncodedInRange (Doc.cst doc) par.Range
+            Some { ResultId = None; Data = data })
 
     override this.TextDocumentCodeAction(opts: CodeActionParams) =
-        withState
-        <| fun state ->
-            let docPath = opts.TextDocument.Uri |> UriWith.mkAbs
-
+        withDoc opts.TextDocument.Uri (fun _ folder doc ->
             let codeAction title kind edit = {
                 Title = title
                 Kind = kind
@@ -943,93 +883,63 @@ type MarksmanServer(client: MarksmanClient) =
                 Edit = Some edit
             }
 
-            match State.tryFindFolderAndDoc docPath state with
-            | None -> LspResult.success None
-            | Some(folder, doc) ->
-                let config = Folder.configOrDefault folder
+            let config = Folder.configOrDefault folder
 
-                let tocAction =
-                    if config.CaTocEnable() then
-                        CodeActions.tableOfContents opts.Range opts.Context config doc
-                        |> Option.toArray
-                        |> Array.map (fun ca ->
-                            let wsEdit =
-                                (CodeActions.documentEdit ca.edit ca.newText opts.TextDocument.Uri)
+            let tocAction =
+                if config.CaTocEnable() then
+                    CodeActions.tableOfContents opts.Range opts.Context config doc
+                    |> Option.toArray
+                    |> Array.map (fun ca ->
+                        let wsEdit =
+                            (CodeActions.documentEdit ca.edit ca.newText opts.TextDocument.Uri)
 
-                            let caKind = Some CodeActionKind.Source
+                        let caKind = Some CodeActionKind.Source
 
-                            codeAction ca.name caKind wsEdit)
-                    else
-                        [||]
+                        codeAction ca.name caKind wsEdit)
+                else
+                    [||]
 
-                let createMissingFileAction =
-                    if config.CaCreateMissingFileEnable() then
-                        CodeActions.createMissingFile opts.Range opts.Context doc folder
-                        |> Option.toArray
-                        |> Array.map (fun ca ->
-                            let wsEdit = CodeActions.createFile ca.newFileUri
-                            let caKind = Some CodeActionKind.QuickFix
-                            codeAction ca.name caKind wsEdit)
-                    else
-                        [||]
+            let createMissingFileAction =
+                if config.CaCreateMissingFileEnable() then
+                    CodeActions.createMissingFile opts.Range opts.Context doc folder
+                    |> Option.toArray
+                    |> Array.map (fun ca ->
+                        let wsEdit = CodeActions.createFile ca.newFileUri
+                        let caKind = Some CodeActionKind.QuickFix
+                        codeAction ca.name caKind wsEdit)
+                else
+                    [||]
 
-                let codeActions: TextDocumentCodeActionResult =
-                    Array.concat [| tocAction; createMissingFileAction |]
-                    |> Array.map U2.C2
+            let codeActions: TextDocumentCodeActionResult =
+                Array.concat [| tocAction; createMissingFileAction |]
+                |> Array.map U2.C2
 
-                LspResult.success (Some codeActions)
+            Some codeActions)
 
-
+    // A rename can be refused, so it answers with a result of its own
     override this.TextDocumentRename(pars) =
         withState
         <| fun state ->
             let docPath = pars.TextDocument.Uri |> UriWith.mkAbs
 
-            let edit: option<LspResult<option<WorkspaceEdit>>> =
-                monad' {
-                    let! folder, srcDoc = State.tryFindFolderAndDoc docPath state
-
-                    let renameResult =
-                        Refactor.rename
-                            (State.client state).SupportsDocumentEdit
-                            folder
-                            srcDoc
-                            pars.Position
-                            pars.NewName
-
-                    return (Refactor.RenameResult.toLsp renameResult)
-                }
-
-            match edit with
+            match State.tryFindFolderAndDoc docPath state with
             | None -> Ok None
-            | Some result -> result
+            | Some(folder, srcDoc) ->
+                Refactor.rename
+                    (State.client state).SupportsDocumentEdit
+                    folder
+                    srcDoc
+                    pars.Position
+                    pars.NewName
+                |> Refactor.RenameResult.toLsp
 
     override this.TextDocumentPrepareRename(pars) =
-        withState
-        <| fun state ->
-            let docPath = pars.TextDocument.Uri |> UriWith.mkAbs
-
-            let renameRange =
-                monad' {
-                    let! _, srcDoc = State.tryFindFolderAndDoc docPath state
-                    return! Refactor.renameRange srcDoc pars.Position
-                }
-
-            renameRange |> Option.map U3.C1 |> Ok
-
+        withDoc pars.TextDocument.Uri (fun _ _ srcDoc ->
+            Refactor.renameRange srcDoc pars.Position |> Option.map U3.C1)
 
     override this.TextDocumentCodeLens(pars) =
-        withState
-        <| fun state ->
-            let docPath = pars.TextDocument.Uri |> UriWith.mkAbs
-
-            let lenses =
-                monad' {
-                    let! folder, srcDoc = State.tryFindFolderAndDoc docPath state
-                    Lenses.forDoc (State.client state) folder srcDoc
-                }
-
-            LspResult.success lenses
+        withDoc pars.TextDocument.Uri (fun state folder srcDoc ->
+            Some(Lenses.forDoc (State.client state) folder srcDoc))
 
     override this.WorkspaceExecuteCommand(pars) =
         if pars.Command = Lenses.findReferencesLens then

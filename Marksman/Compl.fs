@@ -148,8 +148,7 @@ module Site =
         monad' {
             let! link, closing = unfinishedLink line pos
             let typed = Element.range link
-            // Whatever part the cursor is in, it is the last one that is completed
-            let! inLink = ofElement typed.End link
+            let! inLink = ofElement pos link
 
             // Of the closing a first bracket may be there already
             let hasClosing =

@@ -540,6 +540,9 @@ module Candidates =
                     "[h](./my"
                     "[text](./si)"
                     "[i](./SI"
+                    "[j](../notes/si"
+                    "[k](.."
+                    "[l](./sub/../my"
                 |]
             )
 
@@ -567,6 +570,9 @@ module Candidates =
         [<Fact>]
         let parentDirectory () =
             checkCandidates folder src "[b](../<|>" [
+                "(2,0)-(2,7): [b](../notes/my%20notes.md) / [b](../notes/my%20notes.md)"
+                "(2,0)-(2,7): [b](../notes/sibling.md) / [b](../notes/sibling.md)"
+                "(2,0)-(2,7): [b](../notes/sub/nested.md) / [b](../notes/sub/nested.md)"
                 "(2,0)-(2,7): [b](../top.md) / [b](../top.md)"
             ]
 
@@ -618,6 +624,27 @@ module Candidates =
         let relativePathIgnoresCase () =
             checkCandidates folder src "[i](./SI<|>" [
                 "(10,0)-(10,8): [i](./sibling.md) / [i](./sibling.md)"
+            ]
+
+        [<Fact>]
+        let roundaboutPathKeepsTheTypedDirectory () =
+            checkCandidates folder src "[j](../notes/si<|>" [
+                "(11,0)-(11,15): [j](../notes/sibling.md) / [j](../notes/sibling.md)"
+            ]
+
+        [<Fact>]
+        let parentDirectoryWithoutSlash () =
+            checkCandidates folder src "[k](..<|>" [
+                "(12,0)-(12,6): [k](../notes/my%20notes.md) / [k](../notes/my%20notes.md)"
+                "(12,0)-(12,6): [k](../notes/sibling.md) / [k](../notes/sibling.md)"
+                "(12,0)-(12,6): [k](../notes/sub/nested.md) / [k](../notes/sub/nested.md)"
+                "(12,0)-(12,6): [k](../top.md) / [k](../top.md)"
+            ]
+
+        [<Fact>]
+        let directoryLeftAndReentered () =
+            checkCandidates folder src "[l](./sub/../my<|>" [
+                "(13,0)-(13,15): [l](./sub/../my%20notes.md) / [l](./sub/../my%20notes.md)"
             ]
 
     module InsideFinishedLinks =

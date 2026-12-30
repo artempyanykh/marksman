@@ -166,10 +166,14 @@ module Site =
             }
         }
 
-    /// A `#` right before the cursor opens a tag whose name is yet to be typed.
+    /// A `#` right before the cursor opens a tag whose name is yet to be typed,
+    /// when it stands where the parser would take a tag.
     let ofTagOpening (line: Line) (pos: Position) : option<Site> =
         Line.cursorBefore pos line
-        |> Option.filter (fun cursor -> Cursor.char cursor = '#')
+        |> Option.filter (fun cursor ->
+            Cursor.char cursor = '#'
+            && Cursor.backwardChar cursor
+               |> Option.forall Parser.Markdown.canPrecedeTag)
         |> Option.map (fun _ -> {
             slot = Tag String.Empty
             range = Range.Mk(pos, pos)

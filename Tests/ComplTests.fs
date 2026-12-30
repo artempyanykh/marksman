@@ -148,7 +148,7 @@ module UnfinishedInline =
     let anchor1 () =
         checkUnfinished "](<|>t# other" []
         checkUnfinished "](t<|># other" []
-        checkUnfinished "](t#<|> other" [ "Tag \"\" (0,4)-(0,4) …" ]
+        checkUnfinished "](t#<|> other" []
 
     [<Fact>]
     let anchor2 () =
@@ -163,7 +163,7 @@ module UnfinishedInline =
     let anchor4 () = checkUnfinished "](#a<|>)" []
 
     [<Fact>]
-    let anchor5 () = checkUnfinished "](doc.md#<|>" [ "Tag \"\" (0,9)-(0,9) …" ]
+    let anchor5 () = checkUnfinished "](doc.md#<|>" []
 
     [<Fact>]
     let anchor6 () = checkUnfinished "(#<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
@@ -203,11 +203,10 @@ module UnfinishedTag =
     let opening3 () = checkUnfinished "##<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
 
     [<Fact>]
-    let opening4 () =
-        // This one is arguably where we may want to NOT suggest any completion.
-        // IOW we may require that a hash sign is preceded with a punctuation or
-        // a whitespace char.
-        checkUnfinished "hello#<|> " [ "Tag \"\" (0,6)-(0,6) …" ]
+    let openingInsideWord () = checkUnfinished "hello#<|> " []
+
+    [<Fact>]
+    let openingAfterPunctuation () = checkUnfinished "hello, #<|> " [ "Tag \"\" (0,8)-(0,8) …" ]
 
     [<Fact>]
     let noOpeningAtLineStartBeforeTrailingHash () = checkUnfinished "<|>ab #" []

@@ -8,8 +8,6 @@ open Marksman.Folder
 open Marksman.Cst
 open Marksman.Names
 
-type InternNameNode = Node<InternName>
-
 [<RequireQualifiedAccess>]
 type FileLinkKind =
     | FilePath

@@ -36,5 +36,30 @@ jobs:
         run: make check
         if: ${{ matrix.os == 'ubuntu-latest' }}
 
-      - name: Test, including the published binary
+      # The end-to-end tests drive marksman through these editors. Windows goes without
+      # them, and the tests are skipped there.
+      - name: Install Neovim and Emacs on Linux
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y emacs-nox
+          curl -fsSL https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz \
+            | sudo tar -xz -C /opt
+          echo /opt/nvim-linux-x86_64/bin >> "$GITHUB_PATH"
+
+      - name: Install Neovim and Emacs on macOS
+        if: ${{ runner.os == 'macOS' }}
+        run: brew install neovim emacs
+
+      - name: Show editor versions
+        if: ${{ runner.os != 'Windows' }}
+        run: |
+          nvim --version | head -n 1
+          emacs --version | head -n 1
+
+      # Where the editors are installed, a missing editor fails the tests instead of
+      # skipping them.
+      - name: Test, including the published binary and the editors
         run: make test
+        env:
+          MARKSMAN_E2E_REQUIRE_EDITORS: ${{ runner.os != 'Windows' && '1' || '' }}

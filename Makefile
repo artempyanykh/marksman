@@ -84,7 +84,8 @@ build:
 
 # Besides the in-process tests, this runs E2ETests against the published binary: trimming and
 # single-file packaging can break the binary in ways the in-process tests cannot see.
-# Plain `dotnet test` skips E2ETests.
+# Plain `dotnet test` skips E2ETests. The tests that drive Neovim and Emacs are skipped when
+# the editor is not installed, unless MARKSMAN_E2E_REQUIRE_EDITORS is set.
 .PHONY: test
 test: export MARKSMAN_E2E_BINARY := $(CURDIR)/$(PUBLISHED_BINARY)
 test: publish

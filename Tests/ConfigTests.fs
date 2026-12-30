@@ -150,6 +150,7 @@ markdown.glfm_heading_ids.enable = true
 [<InlineData("[core]\nmarkdown.file_extensions = [[\"md\"], [\"markdown\"]]")>]
 [<InlineData("[completion]\ncandidates = \"fifty\"")>]
 [<InlineData("[completion]\ncandidates = -1")>]
+[<InlineData("[completion]\ncandidates = 99999999999")>]
 [<InlineData("[core]\nmarkdown.glfm_heading_ids.enable = -1")>]
 [<InlineData("[code_action]\ntoc.include = [1, -1]")>]
 let testParse_broken (content: string) = Assert.Equal(None, Config.tryParse content)

@@ -229,8 +229,25 @@ module Candidates =
 
         candidates |> Seq.filter (fun d -> d <> srcDoc)
 
+    /// The link to `doc` as a path from the root.
+    let private absoluteLink (doc: Doc) : string =
+        (Doc.pathFromRoot doc |> RelPath.toSystem).AbsPathUrlEncode()
+
+    /// The link to `doc` as a path from the directory `srcDir`. It starts with a dot,
+    /// without which it would not be read as relative.
+    let private relativeLink (srcDir: RootedRelPath) (doc: Doc) : string =
+        let fromSrc =
+            RootedRelPath.relativeFrom srcDir (Doc.id doc).Path
+            |> RelPath.toSystem
+
+        let link = fromSrc.RelPathUrlEncode()
+        if link.StartsWith("../") then link else "./" + link
+
     /// The documents the path typed in an inline link may complete to, each with the
-    /// path it is written as.
+    /// link it is written as. The typed path is read the way it is when resolved. After
+    /// `./` or `../` it is relative to the source document: links are written relative,
+    /// and only those documents are offered whose link continues the typed path.
+    /// Otherwise documents match loosely and links are written from the root.
     let findInlinePathCandidates
         (folder: Folder)
         (srcDoc: Doc)
@@ -239,12 +256,23 @@ module Candidates =
         let markdownExts =
             (Folder.configOrDefault folder).CoreMarkdownFileExtensions()
 
-        match InternName.mkChecked markdownExts (Doc.id srcDoc) typedPath with
+        let srcId = Doc.id srcDoc
+
+        match InternName.mkChecked markdownExts srcId typedPath with
         | None -> Seq.empty
         | Some name ->
-            findDocCandidates folder srcDoc (Some name)
-            |> Seq.map (fun doc ->
-                doc, (Doc.pathFromRoot doc |> RelPath.toSystem).AbsPathUrlEncode())
+            match InternName.tryAsPath name, RootedRelPath.directory srcId.Path with
+            | Some(ExactRel _), Some srcDir ->
+                // The typed path may or may not be encoded
+                let typedLink = typedPath.RelPathUrlEncode()
+
+                findDocCandidates folder srcDoc None
+                |> Seq.map (fun doc -> doc, relativeLink srcDir doc)
+                |> Seq.filter (fun (_, link) ->
+                    link.StartsWith(typedLink, StringComparison.OrdinalIgnoreCase))
+            | _ ->
+                findDocCandidates folder srcDoc (Some name)
+                |> Seq.map (fun doc -> doc, absoluteLink doc)
 
     let findHeadingCandidates (targetDocs: seq<Doc>) (headingPart: string) : seq<Doc * string> =
         let inputSlug = Slug.ofString headingPart

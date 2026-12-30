@@ -114,3 +114,8 @@ type FakeFolder =
             let folderId = UriWith.mkRoot dummyRootUri
             Folder.multiFile "dummy" folderId docs config
     end
+
+/// The documents of the folder that a reference by `name` may mean, wherever it is made.
+let docsNamed (name: string) (folder: Folder) : seq<Doc> =
+    let anyDoc = Folder.docs folder |> Seq.head
+    Folder.filterDocsByName (InternName.mkUnchecked (Doc.id anyDoc) name) folder

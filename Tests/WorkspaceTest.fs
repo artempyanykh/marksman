@@ -64,8 +64,8 @@ module FolderTest =
         Assert.Equal(1, Folder.filterDocsBySlug (Slug.ofString "Title 1") f |> Seq.length)
         Assert.Equal(0, Folder.filterDocsBySlug (Slug.ofString "Title 0") f |> Seq.length)
 
-        Assert.Equal(1, Folder.filterDocsByInternPath (Approx(RelPath "doc1")) f |> Seq.length)
-        Assert.Equal(0, Folder.filterDocsByInternPath (Approx(RelPath "doc0")) f |> Seq.length)
+        Assert.Equal(1, docsNamed "doc1" f |> Seq.length)
+        Assert.Equal(0, docsNamed "doc0" f |> Seq.length)
 
         // Updating a title of the doc; by slug lookup should reflect
         let d1 = FakeDoc.Mk(content = "# Title 2", path = "doc1.md")
@@ -74,8 +74,8 @@ module FolderTest =
         Assert.Equal(0, Folder.filterDocsBySlug (Slug.ofString "Title 1") f |> Seq.length)
         Assert.Equal(2, Folder.filterDocsBySlug (Slug.ofString "Title 2") f |> Seq.length)
 
-        Assert.Equal(1, Folder.filterDocsByInternPath (Approx(RelPath "doc1")) f |> Seq.length)
-        Assert.Equal(1, Folder.filterDocsByInternPath (Approx(RelPath "doc2")) f |> Seq.length)
+        Assert.Equal(1, docsNamed "doc1" f |> Seq.length)
+        Assert.Equal(1, docsNamed "doc2" f |> Seq.length)
 
         // Removing a doc; both by slug and by path should reflect
         let f = Folder.withoutDoc d1.Id f |> Option.get
@@ -83,14 +83,14 @@ module FolderTest =
         Assert.Equal(0, Folder.filterDocsBySlug (Slug.ofString "Title 1") f |> Seq.length)
         Assert.Equal(1, Folder.filterDocsBySlug (Slug.ofString "Title 2") f |> Seq.length)
 
-        Assert.Equal(0, Folder.filterDocsByInternPath (Approx(RelPath "doc1")) f |> Seq.length)
-        Assert.Equal(1, Folder.filterDocsByInternPath (Approx(RelPath "doc2")) f |> Seq.length)
+        Assert.Equal(0, docsNamed "doc1" f |> Seq.length)
+        Assert.Equal(1, docsNamed "doc2" f |> Seq.length)
 
         // Adding a new doc; both by slug and by path should reflect
         let d3 = FakeDoc.Mk(content = "# Title 3", path = "doc3.md")
         let f = Folder.withDoc d3 f
-        Assert.Equal(1, Folder.filterDocsByInternPath (Approx(RelPath "doc3")) f |> Seq.length)
-        Assert.Equal(0, Folder.filterDocsByInternPath (Approx(RelPath "doc4")) f |> Seq.length)
+        Assert.Equal(1, docsNamed "doc3" f |> Seq.length)
+        Assert.Equal(0, docsNamed "doc4" f |> Seq.length)
 
         Assert.Equal(1, Folder.filterDocsBySlug (Slug.ofString "Title 3") f |> Seq.length)
         Assert.Equal(0, Folder.filterDocsBySlug (Slug.ofString "Title 4") f |> Seq.length)
@@ -118,11 +118,7 @@ module FolderTest =
         Assert.Equal(None, Folder.tryFindDocByRelPath (RelPath "notes") folder)
         Assert.Equal(Some markdown, Folder.tryFindDocByRelPath (RelPath "notes.md") folder)
 
-        Assert.Equal(
-            2,
-            Folder.filterDocsByInternPath (Approx(RelPath "notes")) folder
-            |> Seq.length
-        )
+        Assert.Equal(2, docsNamed "notes" folder |> Seq.length)
 
         Assert.Equal(
             2,
@@ -138,11 +134,7 @@ module FolderTest =
             Folder.tryFindDocByPath (Doc.path longExtension) withoutMarkdown
         )
 
-        Assert.Equal(
-            1,
-            Folder.filterDocsByInternPath (Approx(RelPath "notes")) withoutMarkdown
-            |> Seq.length
-        )
+        Assert.Equal(1, docsNamed "notes" withoutMarkdown |> Seq.length)
 
         let updated =
             Folder.withDoc (FakeDoc.Mk(content = "# Updated", path = "notes.markdown")) folder
@@ -171,11 +163,7 @@ module FolderTest =
 
         Assert.Equal(2, Folder.docCount updated)
 
-        Assert.Equal(
-            2,
-            Folder.filterDocsByInternPath (Approx(RelPath "notes")) updated
-            |> Seq.length
-        )
+        Assert.Equal(2, docsNamed "notes" updated |> Seq.length)
 
         Assert.Equal(Some markdown, Folder.tryFindDocByPath (Doc.path markdown) updated)
         Assert.Equal(Some longExtension, Folder.tryFindDocByPath (Doc.path longExtension) updated)

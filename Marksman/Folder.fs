@@ -156,36 +156,6 @@ module FolderLookup =
 module Oracle =
     open Conn
 
-    let resolveDocumentsByPath
-        (path: InternPath)
-        (data: FolderData)
-        (lookup: FolderLookup)
-        : seq<Doc> =
-        match path with
-        | ExactAbs rooted
-        | ExactRel(_, rooted) ->
-            let path = RootedRelPath.relPathForced rooted
-
-            match FolderData.tryFindDocByRelPath path data with
-            | Some doc when Doc.pathFromRoot doc = path -> Seq.singleton doc
-            | _ ->
-                let canonPath =
-                    CanonDocPath.mk
-                        ((FolderData.configOrDefault data).CoreMarkdownFileExtensions())
-                        path
-
-                SuffixTree.findExactValues canonPath lookup.docsByPath |> Set.toSeq
-        | Approx relPath ->
-            let canonPath =
-                CanonDocPath.mk
-                    ((FolderData.configOrDefault data).CoreMarkdownFileExtensions())
-                    relPath
-
-            if CanonDocPath.components canonPath |> List.isEmpty then
-                Seq.empty
-            else
-                SuffixTree.filterMatchingValues canonPath lookup.docsByPath
-
     let resolveCandidateDocuments
         (data: FolderData)
         (lookup: FolderLookup)
@@ -663,9 +633,6 @@ module Folder =
 
     let filterDocsBySlug (slug: Slug) (folder: Folder) : seq<Doc> =
         FolderLookup.filterDocsBySlug slug folder.lookup
-
-    let filterDocsByInternPath (path: InternPath) (folder: Folder) : seq<Doc> =
-        Oracle.resolveDocumentsByPath path folder.data folder.lookup
 
     let filterDocsByName (name: InternName) (folder: Folder) : seq<Doc> =
         Oracle.resolveCandidateDocuments folder.data folder.lookup name

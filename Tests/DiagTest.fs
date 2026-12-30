@@ -71,7 +71,7 @@ let markdownExtensionWithoutANameDoesNotResolveToEveryDocument () =
     | BrokenLink _ -> ()
     | diagnostic -> failwith $"Expected a broken link, got {diagnostic}"
 
-    Assert.Empty(Folder.filterDocsByInternPath (Approx(RelPath ".md")) folder)
+    Assert.Empty(docsNamed ".md" folder)
 
 [<Fact>]
 let noDiagOnNonMarkdownFiles () =

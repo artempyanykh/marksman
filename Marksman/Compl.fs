@@ -166,10 +166,14 @@ module Site =
             }
         }
 
-    /// A `#` right before the cursor opens a tag whose name is yet to be typed.
+    /// A `#` right before the cursor opens a tag whose name is yet to be typed,
+    /// when it stands where the parser would take a tag.
     let ofTagOpening (line: Line) (pos: Position) : option<Site> =
         Line.cursorBefore pos line
-        |> Option.filter (fun cursor -> Cursor.char cursor = '#')
+        |> Option.filter (fun cursor ->
+            Cursor.char cursor = '#'
+            && Cursor.backwardChar cursor
+               |> Option.forall Parser.Markdown.canPrecedeTag)
         |> Option.map (fun _ -> {
             slot = Tag String.Empty
             range = Range.Mk(pos, pos)
@@ -233,21 +237,33 @@ module Candidates =
     let private absoluteLink (doc: Doc) : string =
         (Doc.pathFromRoot doc |> RelPath.toSystem).AbsPathUrlEncode()
 
-    /// The link to `doc` as a path from the directory `srcDir`. It starts with a dot,
-    /// without which it would not be read as relative.
-    let private relativeLink (srcDir: RootedRelPath) (doc: Doc) : string =
-        let fromSrc =
-            RootedRelPath.relativeFrom srcDir (Doc.id doc).Path
-            |> RelPath.toSystem
+    /// The path typed in a relative link, split like a shell does to complete it: the
+    /// directory, which is kept as typed, and the start of a name to look for in it.
+    let private splitTypedRelativePath (typedPath: string) : string * string =
+        let typedDir, typedName =
+            match typedPath.LastIndexOf('/') with
+            | -1 -> "", typedPath
+            | slash -> typedPath.Substring(0, slash + 1), typedPath.Substring(slash + 1)
 
-        let link = fromSrc.RelPathUrlEncode()
-        if link.StartsWith("../") then link else "./" + link
+        if typedName = "." || typedName = ".." then
+            typedPath + "/", ""
+        else
+            typedDir, typedName
+
+    /// The link to `doc` as a path from the directory `dir`, when it is in or below it.
+    let private linkBelow (dir: RootedRelPath) (doc: Doc) : option<string> =
+        let fromDir = RootedRelPath.relativeFrom dir (Doc.id doc).Path
+
+        match LocalPath.components (Rel fromDir) |> Array.tryHead with
+        | Some ".." -> None
+        | _ -> Some((RelPath.toSystem fromDir).RelPathUrlEncode())
 
     /// The documents the path typed in an inline link may complete to, each with the
     /// link it is written as. The typed path is read the way it is when resolved. After
-    /// `./` or `../` it is relative to the source document: links are written relative,
-    /// and only those documents are offered whose link continues the typed path.
-    /// Otherwise documents match loosely and links are written from the root.
+    /// `./` or `../` it is relative to the source document and is completed like a path
+    /// in a shell: the documents in or below the typed directory whose path continues
+    /// the typed name, written after the directory as typed. Otherwise documents match
+    /// loosely and links are written from the root.
     let findInlinePathCandidates
         (folder: Folder)
         (srcDoc: Doc)
@@ -263,13 +279,24 @@ module Candidates =
         | Some name ->
             match InternName.tryAsPath name, RootedRelPath.directory srcId.Path with
             | Some(ExactRel _), Some srcDir ->
+                let typedDir, typedName = splitTypedRelativePath typedPath
                 // The typed path may or may not be encoded
-                let typedLink = typedPath.RelPathUrlEncode()
+                let typedDirLink = typedDir.RelPathUrlEncode()
+                let typedNameLink = typedName.RelPathUrlEncode()
+
+                let dir =
+                    LocalPath.tryOfSystem (typedDir.UrlDecode())
+                    |> Option.bind (RootedRelPath.combine srcDir)
+
+                let linkContinuingTypedPath doc =
+                    dir
+                    |> Option.bind (fun dir -> linkBelow dir doc)
+                    |> Option.filter (fun link ->
+                        link.StartsWith(typedNameLink, StringComparison.OrdinalIgnoreCase))
+                    |> Option.map (fun link -> doc, typedDirLink + link)
 
                 findDocCandidates folder srcDoc None
-                |> Seq.map (fun doc -> doc, relativeLink srcDir doc)
-                |> Seq.filter (fun (_, link) ->
-                    link.StartsWith(typedLink, StringComparison.OrdinalIgnoreCase))
+                |> Seq.choose linkContinuingTypedPath
             | _ ->
                 findDocCandidates folder srcDoc (Some name)
                 |> Seq.map (fun doc -> doc, absoluteLink doc)

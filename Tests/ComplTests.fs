@@ -148,7 +148,7 @@ module UnfinishedInline =
     let anchor1 () =
         checkUnfinished "](<|>t# other" []
         checkUnfinished "](t<|># other" []
-        checkUnfinished "](t#<|> other" [ "Tag \"\" (0,4)-(0,4) …" ]
+        checkUnfinished "](t#<|> other" []
 
     [<Fact>]
     let anchor2 () =
@@ -163,7 +163,7 @@ module UnfinishedInline =
     let anchor4 () = checkUnfinished "](#a<|>)" []
 
     [<Fact>]
-    let anchor5 () = checkUnfinished "](doc.md#<|>" [ "Tag \"\" (0,9)-(0,9) …" ]
+    let anchor5 () = checkUnfinished "](doc.md#<|>" []
 
     [<Fact>]
     let anchor6 () = checkUnfinished "(#<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
@@ -203,11 +203,10 @@ module UnfinishedTag =
     let opening3 () = checkUnfinished "##<|> " [ "Tag \"\" (0,2)-(0,2) …" ]
 
     [<Fact>]
-    let opening4 () =
-        // This one is arguably where we may want to NOT suggest any completion.
-        // IOW we may require that a hash sign is preceded with a punctuation or
-        // a whitespace char.
-        checkUnfinished "hello#<|> " [ "Tag \"\" (0,6)-(0,6) …" ]
+    let openingInsideWord () = checkUnfinished "hello#<|> " []
+
+    [<Fact>]
+    let openingAfterPunctuation () = checkUnfinished "hello, #<|> " [ "Tag \"\" (0,8)-(0,8) …" ]
 
     [<Fact>]
     let noOpeningAtLineStartBeforeTrailingHash () = checkUnfinished "<|>ab #" []
@@ -541,6 +540,9 @@ module Candidates =
                     "[h](./my"
                     "[text](./si)"
                     "[i](./SI"
+                    "[j](../notes/si"
+                    "[k](.."
+                    "[l](./sub/../my"
                 |]
             )
 
@@ -568,6 +570,9 @@ module Candidates =
         [<Fact>]
         let parentDirectory () =
             checkCandidates folder src "[b](../<|>" [
+                "(2,0)-(2,7): [b](../notes/my%20notes.md) / [b](../notes/my%20notes.md)"
+                "(2,0)-(2,7): [b](../notes/sibling.md) / [b](../notes/sibling.md)"
+                "(2,0)-(2,7): [b](../notes/sub/nested.md) / [b](../notes/sub/nested.md)"
                 "(2,0)-(2,7): [b](../top.md) / [b](../top.md)"
             ]
 
@@ -619,6 +624,27 @@ module Candidates =
         let relativePathIgnoresCase () =
             checkCandidates folder src "[i](./SI<|>" [
                 "(10,0)-(10,8): [i](./sibling.md) / [i](./sibling.md)"
+            ]
+
+        [<Fact>]
+        let roundaboutPathKeepsTheTypedDirectory () =
+            checkCandidates folder src "[j](../notes/si<|>" [
+                "(11,0)-(11,15): [j](../notes/sibling.md) / [j](../notes/sibling.md)"
+            ]
+
+        [<Fact>]
+        let parentDirectoryWithoutSlash () =
+            checkCandidates folder src "[k](..<|>" [
+                "(12,0)-(12,6): [k](../notes/my%20notes.md) / [k](../notes/my%20notes.md)"
+                "(12,0)-(12,6): [k](../notes/sibling.md) / [k](../notes/sibling.md)"
+                "(12,0)-(12,6): [k](../notes/sub/nested.md) / [k](../notes/sub/nested.md)"
+                "(12,0)-(12,6): [k](../top.md) / [k](../top.md)"
+            ]
+
+        [<Fact>]
+        let directoryLeftAndReentered () =
+            checkCandidates folder src "[l](./sub/../my<|>" [
+                "(13,0)-(13,15): [l](./sub/../my%20notes.md) / [l](./sub/../my%20notes.md)"
             ]
 
     module InsideFinishedLinks =

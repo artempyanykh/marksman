@@ -45,14 +45,17 @@ module Markdown =
         member val Text = text
 
 
+    /// Tags should not be placed inside words, URLs etc., so the `#` of a tag
+    /// can't follow a letter or a digit.
+    let canPrecedeTag (c: char) = not (c.IsAlphaNumeric())
+
     type TagsParser() as this =
         inherit InlineParser()
 
         do this.OpeningCharacters <- [| '#' |]
 
         override this.Match(processor, slice) =
-            // tags should not be placed inside words, URLs etc.
-            if (slice.PeekCharExtra -1).IsAlphaNumeric() then
+            if not (canPrecedeTag (slice.PeekCharExtra -1)) then
                 false
             else
                 let start = slice.Start

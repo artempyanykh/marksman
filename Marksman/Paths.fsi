@@ -81,6 +81,9 @@ module RootedRelPath =
     val filename: RootedRelPath -> string
     val filenameStem: RootedRelPath -> string
     val directory: RootedRelPath -> option<RootedRelPath>
+    /// The path that leads from the directory `dir` to `path` under the same root: `..`
+    /// for every directory to leave, then what remains of `path`.
+    val relativeFrom: dir: RootedRelPath -> path: RootedRelPath -> RelPath
 
     val rootPath: RootedRelPath -> RootPath
     /// This method will give slightly misleading results for

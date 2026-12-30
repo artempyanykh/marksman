@@ -9,7 +9,13 @@ open Marksman.Misc
 open Marksman.Names
 open Marksman.Paths
 
-type Node<'A> = { text: string; range: Range; data: 'A }
+type Node<'A> = {
+    text: string
+    range: Range
+    data: 'A
+} with
+
+    member this.CompactFormat() = $"{this.text} @ {this.range.Display}"
 
 type TextNode = Node<unit>
 type UrlEncodedNode = Node<UrlEncoded>
@@ -24,15 +30,22 @@ module Node =
     let range node = node.range
     let data node = node.data
     let inner node = node.data
-    let fmtText (node: TextNode) : string = $"{node.text} @ {node.range.Display}"
-    let fmtUrl (node: UrlEncodedNode) : string = $"{node.text} @ {node.range.Display}"
-    let fmtWiki (node: WikiEncodedNode) : string = $"{node.text} @ {node.range.Display}"
 
-    let fmtOptText (node: option<TextNode>) : string = fmtOption fmtText node
-    let fmtOptUrl (node: option<UrlEncodedNode>) : string = fmtOption fmtUrl node
-    let fmtOptWiki (node: option<WikiEncodedNode>) : string = fmtOption fmtWiki node
+type WikiLink = {
+    doc: option<WikiEncodedNode>
+    heading: option<WikiEncodedNode>
+} with
 
-type WikiLink = { doc: option<WikiEncodedNode>; heading: option<WikiEncodedNode> }
+    member this.CompactFormat() : string =
+        let lines = ResizeArray()
+
+        this.doc
+        |> Option.iter (fun d -> $"doc={d.text}; {d.range.Display}" |> lines.Add)
+
+        this.heading
+        |> Option.iter (fun h -> $"head={h.text}; {h.range.Display}" |> lines.Add)
+
+        String.Join(Environment.NewLine, lines)
 
 type WikiDest =
     | WTitle of string
@@ -50,17 +63,6 @@ module WikiLink =
     let destDoc (dest: WikiLink) : option<WikiEncoded> = dest.doc |> Option.map Node.data
 
     let destHeading (dest: WikiLink) : option<WikiEncoded> = dest.heading |> Option.map Node.data
-
-    let fmt (wl: WikiLink) : string =
-        let lines = ResizeArray()
-
-        wl.doc
-        |> Option.iter (fun d -> $"doc={d.text}; {d.range.Display}" |> lines.Add)
-
-        wl.heading
-        |> Option.iter (fun h -> $"head={h.text}; {h.range.Display}" |> lines.Add)
-
-        String.Join(Environment.NewLine, lines)
 
     let render
         (doc: option<WikiEncoded>)
@@ -98,6 +100,19 @@ type MdLink =
     | RC of label: TextNode
     // reference shortcut
     | RS of label: TextNode
+
+    member this.CompactFormat() : string =
+        let orEmpty (node: option<Node<_>>) =
+            node
+            |> Option.map (fun node -> node.CompactFormat())
+            |> Option.defaultValue "∅"
+
+        match this with
+        | IL(label, url, title) ->
+            $"IL: label={label.CompactFormat()}; url={orEmpty url}; title={orEmpty title}"
+        | RF(text, label) -> $"RF: text={text.CompactFormat()}; label={label.CompactFormat()}"
+        | RC label -> $"RC: label={label.CompactFormat()}"
+        | RS label -> $"RS: label={label.CompactFormat()}"
 
 type Url<'T> = {
     url: Option<Node<'T>>
@@ -153,24 +168,6 @@ module Url =
         ofTextNode UrlEncoded.mkUnchecked (Node.asText url)
 
 module MdLink =
-    let fmt (ml: MdLink) : string =
-        match ml with
-        | MdLink.IL(label, url, title) ->
-            let fmtLabel = Node.fmtText label
-            let fmtUrl = Option.map Node.fmtUrl url |> Option.defaultValue "∅"
-            let fmtTitle = Option.map Node.fmtText title |> Option.defaultValue "∅"
-            $"IL: label={fmtLabel}; url={fmtUrl}; title={fmtTitle}"
-        | MdLink.RF(text, label) ->
-            let fmtText = Node.fmtText text
-            let fmtLabel = Node.fmtText label
-            $"RF: text={fmtText}; label={fmtLabel}"
-        | MdLink.RC label ->
-            let fmtLabel = Node.fmtText label
-            $"RC: label={fmtLabel}"
-        | MdLink.RS label ->
-            let fmtLabel = Node.fmtText label
-            $"RS: label={fmtLabel}"
-
     let referenceLabel =
         function
         | MdLink.RF(_, label)
@@ -189,7 +186,19 @@ module MdLink =
 
         $"[{text}]({path}{anchor})"
 
-type MdLinkDef = { label: TextNode; url: UrlEncodedNode; title: option<TextNode> }
+type MdLinkDef = {
+    label: TextNode
+    url: UrlEncodedNode
+    title: option<TextNode>
+} with
+
+    member this.CompactFormat() : string =
+        let title =
+            this.title
+            |> Option.map (fun title -> title.CompactFormat())
+            |> Option.defaultValue "∅"
+
+        $"label={this.label.CompactFormat()}; url={this.url.CompactFormat()}; title={title}"
 
 module MdLinkDef =
     let mk label url title = { label = label; url = url; title = title }
@@ -203,15 +212,6 @@ module MdLinkDef =
 
     let urlContent t = Node.text t.url
 
-    let fmt (mld: MdLinkDef) =
-        let fmtLabel = Node.fmtText mld.label
-        let fmtUrl = Node.fmtUrl mld.url
-
-        let fmtTitle =
-            mld.title |> Option.map Node.fmtText |> Option.defaultValue "∅"
-
-        $"label={fmtLabel}; url={fmtUrl}; title={fmtTitle}"
-
     let name (mld: MdLinkDef) = mld.label |> Node.text
 
     let toAbstract (mdDef: MdLinkDef) : Ast.MdLinkDef = {
@@ -220,10 +220,11 @@ module MdLinkDef =
     }
 
 
-type Tag = { name: TextNode }
+type Tag = {
+    name: TextNode
+} with
 
-module Tag =
-    let fmt (t: Tag) = $"name={t.name.text}; range={t.name.range.Display}"
+    member this.CompactFormat() : string = $"name={this.name.text}; range={this.name.range.Display}"
 
 type Element =
     | H of Node<Heading>
@@ -242,6 +243,31 @@ type Element =
         | T n -> n.range
         | YML n -> n.range
 
+    /// The element with its parts and their ranges, one part per line.
+    member this.CompactFormat() : string =
+        let withParts (first: string) (parts: string) =
+            String.Join(Environment.NewLine, [ first; Indented(2, parts).ToString() ])
+
+        match this with
+        | H node ->
+            let heading = node.data
+
+            // The text of a heading may span lines, which are kept as they are
+            String.Join(
+                Environment.NewLine,
+                [
+                    $"H{heading.level}: range={node.range.Display}; scope={heading.scope.Display}"
+                    $"  text=`{node.text}`"
+                    $"  title=`{heading.title.text}` @ {heading.title.range.Display}"
+                ]
+            )
+        | WL node -> withParts $"WL: {node.text}; {node.range.Display}" (node.data.CompactFormat())
+        | ML node -> withParts $"ML: {node.text} @ {node.range.Display}" (node.data.CompactFormat())
+        | MLD node ->
+            withParts $"MLD: {node.text} @ {node.range.Display}" (node.data.CompactFormat())
+        | T node -> $"T: {node.data.CompactFormat()} @ {node.range.Display}"
+        | YML node -> node.CompactFormat()
+
 and Heading = {
     level: int
     isTitle: bool
@@ -250,47 +276,7 @@ and Heading = {
     scope: Range
 }
 
-let rec private fmtElement =
-    function
-    | H h -> fmtHeading h
-    | WL x -> fmtWikiLink x
-    | ML l -> fmtMdLink l
-    | MLD r -> fmtMdLinkDef r
-    | T t -> fmtTag t
-    | YML y -> Node.fmtText y
-
-and private fmtHeading node =
-    let inner = node.data
-
-    let l1 =
-        $"H{inner.level}: range={node.range.Display}; scope={inner.scope.Display}"
-
-    let l2 = $"  text=`{node.text}`"
-
-    let l3 = $"  title=`{inner.title.text}` @ {inner.title.range.Display}"
-
-    String.Join(Environment.NewLine, [| l1; l2; l3 |])
-
-and private fmtWikiLink node =
-    let first = $"WL: {node.text}; {node.range.Display}"
-    let rest = (indentFmt WikiLink.fmt) node.data
-    String.Join(Environment.NewLine, [ first; rest ])
-
-and private fmtMdLink node =
-    let first = $"ML: {node.text} @ {node.range.Display}"
-    let rest = (indentFmt MdLink.fmt) node.data
-    String.Join(Environment.NewLine, [ first; rest ])
-
-and private fmtMdLinkDef node =
-    let first = $"MLD: {node.text} @ {node.range.Display}"
-    let rest = (indentFmt MdLinkDef.fmt) node.data
-    String.Join(Environment.NewLine, [ first; rest ])
-
-and private fmtTag node = $"T: {Tag.fmt node.data} @ {node.range.Display}"
-
 module Heading =
-    let fmt = fmtHeading
-
     let name (heading: Heading) : string = Node.text heading.title
 
     let slug (heading: Heading) : Slug =
@@ -314,8 +300,6 @@ module Heading =
 
 
 module Element =
-    let fmt = fmtElement
-
     let range (el: Element) = el.Range
 
     let rangeStart (el: Element) = el.Range.Start

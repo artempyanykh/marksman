@@ -56,6 +56,12 @@ module StringExtensionsTests =
         Assert.Equal<string>([| "Line 1"; "Line 2"; "Line 3" |], "Line 1\nLine 2\r\nLine 3".Lines())
 
     [<Fact>]
+    let relpath_urlencode () =
+        Assert.Equal("../my%20notes/a%23b.md", "../my notes/a#b.md".RelPathUrlEncode())
+        // What is encoded already stays as it is
+        Assert.Equal("./my%20notes/", "./my%20notes/".RelPathUrlEncode())
+
+    [<Fact>]
     let abspath_urlencode_1 () =
         Assert.Equal("/file.md", "file.md".AbsPathUrlEncode())
         Assert.Equal("/file.md".AbsPathUrlEncodedToRelPath(), "file.md")

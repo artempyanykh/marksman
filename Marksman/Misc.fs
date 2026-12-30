@@ -99,12 +99,15 @@ type String with
 
     member this.UrlDecode() : string = Uri.UnescapeDataString(this)
 
-    member this.AbsPathUrlEncode() : string =
-        let parts = this.TrimStart('/').Split([| '\\'; '/' |])
+    /// Encodes each component of a path for a link, keeping the path as it is otherwise.
+    member this.RelPathUrlEncode() : string =
+        let parts = this.Split([| '\\'; '/' |])
         // We do decode and then encode because path components here can be raw
         // url-encoded strings coming straight from document's source.
         let encodedParts = parts |> Seq.map (fun s -> s.UrlDecode().UrlEncode())
-        "/" + String.Join('/', encodedParts)
+        String.Join('/', encodedParts)
+
+    member this.AbsPathUrlEncode() : string = "/" + this.TrimStart('/').RelPathUrlEncode()
 
     member this.AsUnixAbsPath() : string =
         let parts = this.TrimStart('/').Split([| '\\'; '/' |])

@@ -19,11 +19,8 @@ let checkUnfinished (markedText: string) (expected: list<string>) =
     let site =
         Line.ofPos (Text.mkText content) cursor
         |> Option.bind (fun line ->
-            PartialElement.linkInLine line cursor
-            |> Option.bind Site.ofUnfinished
-            |> Option.orElseWith (fun () ->
-                PartialElement.tagOpeningInLine line cursor
-                |> Option.bind Site.ofUnfinished))
+            Site.ofUnfinishedLink line cursor
+            |> Option.orElseWith (fun () -> Site.ofTagOpening line cursor))
 
     let fmt (site: Site) = $"%A{site.slot} {site.range.Display} {site.before}…{site.after}"
 

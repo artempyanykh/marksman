@@ -396,3 +396,10 @@ module Line =
         match span.text.lineMap.TryFindOffset pos with
         | Some off -> span.end_ = off
         | None -> false
+
+    /// The cursor on the character left of `pos`. `pos` may be the end of the line.
+    let cursorBefore (pos: Position) (line: Line) : option<Cursor> =
+        match toCursorAt pos line with
+        | Some cursor -> Cursor.backward cursor
+        | None when endsAt pos line -> endCursor line
+        | None -> None

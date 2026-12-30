@@ -237,7 +237,7 @@ type Position with
 
     // TODO: use text for precise loc
     member this.PrevChar(n: int) : Position =
-        if int this.Character <= n then
+        if int this.Character < n then
             failwith $"Start of line doesn't have a previous char: {this.Display}"
         else
             Position.Mk(int this.Line, int this.Character - n)

@@ -121,3 +121,14 @@ module WatchGlobTest =
     [<Fact>]
     let test1 () =
         Assert.Equal("**/*.{md,markdown,mdx}", mkWatchGlob [| "md"; "markdown"; "mdx" |])
+
+module PositionTests =
+    open Ionide.LanguageServerProtocol.Types
+
+    [<Fact>]
+    let prevChar_toLineStart () = Assert.Equal(Position.Mk(3, 0), Position.Mk(3, 1).PrevChar(1))
+
+    [<Fact>]
+    let prevChar_beforeLineStart () =
+        Assert.ThrowsAny<exn>(fun () -> Position.Mk(3, 1).PrevChar(2) |> ignore)
+        |> ignore

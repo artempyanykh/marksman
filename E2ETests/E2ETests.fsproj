@@ -8,10 +8,12 @@
     <ItemGroup>
         <Compile Include="LspSession.fs" />
         <Compile Include="PublishedBinaryTests.fs" />
+        <Compile Include="EditorTests.fs" />
     </ItemGroup>
 
     <ItemGroup>
         <Content Include="notes\**" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="editors\**" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <!-- No reference to the Marksman project on purpose: these tests drive the published binary

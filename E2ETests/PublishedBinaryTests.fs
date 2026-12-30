@@ -13,7 +13,7 @@ open Xunit
 
 open Marksman.E2E.LspSession
 
-let private binaryEnvVar = "MARKSMAN_E2E_BINARY"
+let binaryEnvVar = "MARKSMAN_E2E_BINARY"
 
 /// A test that needs the published binary. `make test` publishes the binary and points
 /// MARKSMAN_E2E_BINARY at it; without the variable (e.g. plain `dotnet test`) the test is

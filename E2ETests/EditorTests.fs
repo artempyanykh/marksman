@@ -49,7 +49,11 @@ let private editors =
     [ { name = "neovim"
         executable = "nvim"
         driver = "neovim.lua"
-        runDriver = fun driver -> [ "--headless"; "-u"; "NONE"; "-c"; $"luafile {driver}" ] } ]
+        runDriver = fun driver -> [ "--headless"; "-u"; "NONE"; "-c"; $"luafile {driver}" ] }
+      { name = "emacs"
+        executable = "emacs"
+        driver = "emacs.el"
+        runDriver = fun driver -> [ "--batch"; "-Q"; "-l"; driver ] } ]
 
 let private editorNamed (name: string) = editors |> List.find (fun editor -> editor.name = name)
 
@@ -188,15 +192,19 @@ let private perform
 
 [<Theory>]
 [<Editor("neovim")>]
+[<Editor("emacs")>]
 let diagnostics_brokenWikiLink (editor: string) =
     task {
         use! run = perform editor "diagnostics" "index.md" []
 
-        Assert.Equal<string>([ "Link to non-existent document 'seed-catalog'" ], run.reported)
+        // Emacs puts the source and the code of a diagnostic before its message
+        let shown = Assert.Single(run.reported)
+        Assert.EndsWith("Link to non-existent document 'seed-catalog'", shown)
     }
 
 [<Theory>]
 [<Editor("neovim")>]
+[<Editor("emacs")>]
 let definition_wikiLink (editor: string) =
     task {
         // On `guide` in "Read the [[guide]] first"
@@ -207,6 +215,7 @@ let definition_wikiLink (editor: string) =
 
 [<Theory>]
 [<Editor("neovim")>]
+[<Editor("emacs")>]
 let rename_headingUpdatesLinksInOtherNotes (editor: string) =
     task {
         // On the heading "## Getting Started"
@@ -222,10 +231,11 @@ let rename_headingUpdatesLinksInOtherNotes (editor: string) =
 
 [<Theory>]
 [<Editor("neovim")>]
+[<Editor("emacs")>]
 let completion_wikiLinkIsInserted (editor: string) =
     task {
-        // Typed with the capital letter of the title: Neovim narrows the candidates
-        // itself, by default with regard to case, against the title "Glossary".
+        // Typed with the capital letter of the title: both editors narrow the candidates
+        // themselves, by default with regard to case, against the title "Glossary".
         use! run = perform editor "complete" "index.md" [ "[[Glo" ]
 
         // notes/.marksman.toml asks for the "file-stem" style of wiki links

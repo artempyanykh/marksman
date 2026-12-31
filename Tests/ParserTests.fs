@@ -504,8 +504,7 @@ module RegressionTests =
             "H2: range=(2,0)-(3,1); scope=(2,0)-(4,0)"
             "  text=`B"
             "-`"
-            "  title=`B"
-            "-` @ (2,0)-(3,1)"
+            "  title=`B` @ (2,0)-(2,1)"
         ]
 
     [<Fact>]

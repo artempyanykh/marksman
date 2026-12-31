@@ -58,6 +58,16 @@ module WorkspaceSymbol =
         )
 
     [<Fact>]
+    let setextHeadings () =
+        let doc = FakeDoc.Mk("Title\r\n=====\r\n\r\nSection\r\n-------")
+        let workspace = Workspace.ofFolders None [ FakeFolder.Mk [ doc ] ]
+
+        let names =
+            Symbols.workspaceSymbols "" workspace |> Array.map (fun s -> s.Name)
+
+        Assert.Equal<string>([| "H1: Title"; "H2: Section" |], names)
+
+    [<Fact>]
     let symbols_withQuery () =
         let symbols = Symbols.workspaceSymbols "Tag:" workspace
 

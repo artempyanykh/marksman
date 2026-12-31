@@ -275,16 +275,18 @@ module Markdown =
                 let level = h.Level
 
                 let fullText = text.content.Substring(h.Span.Start, h.Span.Length)
-                let title0 = fullText.TrimStart(' ', '#')
-                let headingPrefixLen = fullText.Length - title0.Length
-                let title = title0.TrimEnd(' ')
-                let headingSuffixLen = title0.Length - title.Length
 
-                let titleRange =
-                    sourceSpanToRange
-                        text
-                        (SourceSpan(h.Span.Start + headingPrefixLen, h.Span.End - headingSuffixLen))
+                let title, titleSpan =
+                    if h.IsSetext then
+                        let span = h.Inline.Span
+                        text.content.Substring(span.Start, span.Length), span
+                    else
+                        let title0 = fullText.TrimStart(' ', '#')
+                        let start = h.Span.Start + fullText.Length - title0.Length
+                        let title = title0.TrimEnd(' ')
+                        title, SourceSpan(start, start + title.Length - 1)
 
+                let titleRange = sourceSpanToRange text titleSpan
                 let range = sourceSpanToRange text h.Span
 
                 let heading = {

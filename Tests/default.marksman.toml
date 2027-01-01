@@ -40,6 +40,8 @@ paranoid = false
 toc.enable = true
 # Heading levels to include when generating a Table of Contents
 toc.include = [1, 2, 3, 4, 5, 6]
+# Indentation of nested "Table of Contents" entries. Either a number of spaces or "tab"
+toc.indent = 2
 
 # Enable/disable "Create missing linked file" code action
 create_missing_file.enable = true

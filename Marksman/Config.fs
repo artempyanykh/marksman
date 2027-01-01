@@ -139,6 +139,30 @@ module TextSync =
         | Full -> 0
         | Incremental -> 1
 
+/// A single level of indentation.
+type Indent =
+    | Spaces of int
+    | Tab
+
+module Indent =
+    let render =
+        function
+        | Spaces n -> String.replicate n " "
+        | Tab -> "\t"
+
+let private indentFromTableOpt
+    (table: TomlTable)
+    (revSeenPath: list<string>)
+    (path: list<string>)
+    : LookupResult<option<Indent>> =
+    getFromTableOpt<obj> table revSeenPath path
+    |> Result.bind (function
+        | None -> Ok None
+        | Some(:? int64 as n) when n > 0L -> Ok(Some(Spaces(int n)))
+        | Some(:? string as s) when s.ToLower() = "tab" -> Ok(Some Tab)
+        | Some other ->
+            Error(WrongValue(path, other, "expected a positive number of spaces or \"tab\"")))
+
 /// Configuration knobs for the Marksman LSP.
 ///
 /// Note: all config options are laid out flat to make working with the config
@@ -146,6 +170,7 @@ module TextSync =
 type Config = {
     caTocEnable: option<bool>
     caTocInclude: option<array<int>>
+    caTocIndent: option<Indent>
     caCreateMissingFileEnable: option<bool>
     coreMarkdownFileExtensions: option<array<string>>
     coreMarkdownGlfmHeadingIdsEnable: option<bool>
@@ -160,6 +185,7 @@ type Config = {
     static member Default = {
         caTocEnable = Some true
         caTocInclude = Some [| 1; 2; 3; 4; 5; 6 |]
+        caTocIndent = Some(Spaces 2)
         caCreateMissingFileEnable = Some true
         coreMarkdownFileExtensions = Some [| "md"; "markdown" |]
         coreMarkdownGlfmHeadingIdsEnable = Some true
@@ -174,6 +200,7 @@ type Config = {
     static member Empty = {
         caTocEnable = None
         caTocInclude = None
+        caTocIndent = None
         caCreateMissingFileEnable = None
         coreMarkdownFileExtensions = None
         coreMarkdownGlfmHeadingIdsEnable = None
@@ -193,6 +220,11 @@ type Config = {
     member this.CaTocInclude() =
         this.caTocInclude
         |> Option.orElse Config.Default.caTocInclude
+        |> Option.get
+
+    member this.CaTocIndent() =
+        this.caTocIndent
+        |> Option.orElse Config.Default.caTocIndent
         |> Option.get
 
     member this.CaCreateMissingFileEnable() =
@@ -251,6 +283,7 @@ let private configOfTable (table: TomlTable) : LookupResult<Config> =
         let! caTocInclude =
             nonNegativeIntArrayFromTableOpt table [] [ "code_action"; "toc"; "include" ]
 
+        let! caTocIndent = indentFromTableOpt table [] [ "code_action"; "toc"; "indent" ]
 
         let! caCreateMissingFileEnable =
             getFromTableOpt<bool> table [] [ "code_action"; "create_missing_file"; "enable" ]
@@ -295,6 +328,7 @@ let private configOfTable (table: TomlTable) : LookupResult<Config> =
         {
             caTocEnable = caTocEnable
             caTocInclude = caTocInclude
+            caTocIndent = caTocIndent
             caCreateMissingFileEnable = caCreateMissingFileEnable
             coreMarkdownFileExtensions = coreMarkdownFileExtensions
             coreMarkdownGlfmHeadingIdsEnable = coreMarkdownGlfmHeadingIdsEnable
@@ -313,6 +347,7 @@ module Config =
     let merge hi low = {
         caTocEnable = hi.caTocEnable |> Option.orElse low.caTocEnable
         caTocInclude = hi.caTocInclude |> Option.orElse low.caTocInclude
+        caTocIndent = hi.caTocIndent |> Option.orElse low.caTocIndent
         caCreateMissingFileEnable =
             hi.caCreateMissingFileEnable
             |> Option.orElse low.caCreateMissingFileEnable

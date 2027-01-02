@@ -29,8 +29,8 @@ module Entry =
         link = Slug.ofString title
     }
 
-    let renderLink entry minLevel =
-        let offset = String.replicate (entry.level - minLevel) "  "
+    let renderLink (indent: string) entry minLevel =
+        let offset = String.replicate (entry.level - minLevel) indent
         let slug = entry.link |> Slug.toString
         $"{offset}- [{entry.title}](#{slug})"
 
@@ -87,14 +87,16 @@ module TableOfContents =
             | Some yml -> After yml.range
 
 
-    let render (toc: TableOfContents) =
+    let render (indent: string) (toc: TableOfContents) =
         let offset =
             if Array.isEmpty toc.entries then
                 1
             else
                 (Array.minBy (fun x -> x.level) toc.entries).level
 
-        let tocLinks = Array.map (fun x -> Entry.renderLink x offset) toc.entries
+        let tocLinks =
+            Array.map (fun x -> Entry.renderLink indent x offset) toc.entries
+
         let startMarkerLines = [| StartMarker |]
         let endMarkerLines = [| EndMarker |]
 

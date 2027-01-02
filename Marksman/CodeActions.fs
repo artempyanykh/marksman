@@ -48,10 +48,14 @@ let createFile newFileUri : WorkspaceEdit =
         ChangeAnnotations = None
     }
 
-let tableOfContentsInner (includeLevels: array<int>) (doc: Doc) : DocumentAction option =
+let tableOfContentsInner
+    (includeLevels: array<int>)
+    (indent: Indent)
+    (doc: Doc)
+    : DocumentAction option =
     match TableOfContents.mk includeLevels (Doc.cst doc) with
     | Some toc ->
-        let rendered = TableOfContents.render toc
+        let rendered = TableOfContents.render (Indent.render indent) toc
         let existingRange = TableOfContents.detect (Doc.text doc)
 
         let isSame =
@@ -131,7 +135,8 @@ let tableOfContents
     (doc: Doc)
     : DocumentAction option =
     let includeLevels = config.CaTocInclude()
-    tableOfContentsInner includeLevels doc
+    let indent = config.CaTocIndent()
+    tableOfContentsInner includeLevels indent doc
 
 let createMissingFile
     (range: Range)

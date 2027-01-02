@@ -60,6 +60,14 @@ toc.include = [2, 3, 4]
 
 
 [<Fact>]
+let testParse_tocIndent () =
+    let parse value = Config.tryParse $"[code_action]\ntoc.indent = {value}"
+    let expected indent = Some { Config.Empty with caTocIndent = Some indent }
+
+    Assert.Equal(expected (Spaces 3), parse "3")
+    Assert.Equal(expected Tab, parse "\"tab\"")
+
+[<Fact>]
 let testParse_3 () =
     let content =
         """
@@ -152,6 +160,8 @@ markdown.glfm_heading_ids.enable = true
 [<InlineData("[completion]\ncandidates = -1")>]
 [<InlineData("[core]\nmarkdown.glfm_heading_ids.enable = -1")>]
 [<InlineData("[code_action]\ntoc.include = [1, -1]")>]
+[<InlineData("[code_action]\ntoc.indent = 0")>]
+[<InlineData("[code_action]\ntoc.indent = \"space\"")>]
 let testParse_broken (content: string) = Assert.Equal(None, Config.tryParse content)
 
 [<Fact>]

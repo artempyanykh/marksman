@@ -156,7 +156,7 @@ module RenderToc =
         let titles =
             TableOfContents.mk includeAllLevels (Doc.cst doc)
             |> Option.get
-            |> TableOfContents.render
+            |> TableOfContents.render "  "
 
         let expectedLines = [|
             StartMarker
@@ -179,13 +179,34 @@ module RenderToc =
         let titles =
             TableOfContents.mk [| 2; 3 |] (Doc.cst doc)
             |> Option.get
-            |> TableOfContents.render
+            |> TableOfContents.render "  "
 
         let expectedLines = [| StartMarker; "- [T2](#t2)"; "  - [T3](#t3)"; EndMarker |]
 
         let expected = String.concat NewLine expectedLines
 
         Assert.Equal(expected, titles)
+
+    [<Theory>]
+    [<InlineData("   ")>]
+    [<InlineData("\t")>]
+    let createToc_indent (indent: string) =
+        let doc = FakeDoc.Mk [| "# T1"; "## T2"; "### T3" |]
+
+        let actual =
+            TableOfContents.mk includeAllLevels (Doc.cst doc)
+            |> Option.get
+            |> TableOfContents.render indent
+
+        let expectedLines = [|
+            StartMarker
+            "- [T1](#t1)"
+            $"{indent}- [T2](#t2)"
+            $"{indent}{indent}- [T3](#t3)"
+            EndMarker
+        |]
+
+        Assert.Equal(String.concat NewLine expectedLines, actual)
 
 module DocumentEdit =
     [<Fact>]
@@ -207,7 +228,8 @@ module DocumentEdit =
         let doc = FakeDoc.Mk text
 
         let action =
-            CodeActions.tableOfContentsInner includeAllLevels doc |> Option.get
+            CodeActions.tableOfContentsInner includeAllLevels (Spaces 2) doc
+            |> Option.get
 
         let modifiedText = applyDocumentAction doc action
 
@@ -249,7 +271,8 @@ module DocumentEdit =
         let doc = FakeDoc.Mk text
 
         let action =
-            CodeActions.tableOfContentsInner includeAllLevels doc |> Option.get
+            CodeActions.tableOfContentsInner includeAllLevels (Spaces 2) doc
+            |> Option.get
 
         let modifiedText = applyDocumentAction doc action
 
@@ -290,7 +313,8 @@ module DocumentEdit =
         let doc = FakeDoc.Mk text
 
         let action =
-            CodeActions.tableOfContentsInner includeAllLevels doc |> Option.get
+            CodeActions.tableOfContentsInner includeAllLevels (Spaces 2) doc
+            |> Option.get
 
         let modifiedText = applyDocumentAction doc action
 
@@ -329,7 +353,8 @@ module DocumentEdit =
             )
 
         let action =
-            CodeActions.tableOfContentsInner includeAllLevels doc |> Option.get
+            CodeActions.tableOfContentsInner includeAllLevels (Spaces 2) doc
+            |> Option.get
 
         let modifiedText = applyDocumentAction doc action
 
@@ -358,7 +383,8 @@ module DocumentEdit =
 
         let doc = FakeDoc.Mk text
 
-        let action = CodeActions.tableOfContentsInner includeAllLevels doc
+        let action =
+            CodeActions.tableOfContentsInner includeAllLevels (Spaces 2) doc
 
         Assert.Equal(None, action)
 
@@ -376,6 +402,7 @@ module DocumentEdit =
 
         let doc = FakeDoc.Mk text
 
-        let action = CodeActions.tableOfContentsInner includeAllLevels doc
+        let action =
+            CodeActions.tableOfContentsInner includeAllLevels (Spaces 2) doc
 
         Assert.Equal(None, action)
